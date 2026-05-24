@@ -35,6 +35,7 @@ export class VideoPlayViewModel {
   @Track speedText: string | Resource = $r('app.string.Default_speed_text');
   @Track isSeek: boolean = false;
   @Track playState: PlayerState = PlayerState.IDLE;
+  @Track isLoopEnabled: boolean = false;  // 循环播放开关
 
   public videoSources: resourceManager.RawFileDescriptor[] = [];
   public nativePlayerObj: bigint = BigInt(0);
@@ -101,6 +102,11 @@ export class VideoPlayViewModel {
         try {
           const renderTime = player.getRenderTime(this.nativePlayerObj);
           this.currentTime = renderTime / Const.TIME_RATIO;
+          
+          // 检测播放是否结束
+          if (this.durationTime > 0 && this.currentTime >= this.durationTime) {
+            this.handlePlaybackEnded();
+          }
         } catch (error) {
           hilog.error(DOMAIN, TAG, `getRenderTime failed: ${error.code}, message: ${error.message}`);
         }
@@ -142,6 +148,40 @@ export class VideoPlayViewModel {
       return PlayerState.PLAYING;
     }
     return playState;
+  }
+
+  // 处理播放结束
+  handlePlaybackEnded(): void {
+    this.playState = PlayerState.ENDED;
+    
+    if (this.isLoopEnabled) {
+      // 循环播放：重新开始
+      setTimeout(() => {
+        this.seekToStart();
+        this.playState = PlayerState.PLAYING;
+        if (this.nativePlayerObj !== BigInt(0)) {
+          player.resume(this.nativePlayerObj);
+        }
+      }, 500); // 延迟500ms后重新开始
+    }
+  }
+
+  // 跳转到视频开头
+  async seekToStart(): Promise<void> {
+    if (this.nativePlayerObj === BigInt(0)) {
+      return;
+    }
+    try {
+      await player.seekVideo(this.nativePlayerObj, 0);
+      this.currentTime = 0;
+    } catch (error) {
+      hilog.error(DOMAIN, TAG, `Seek to start failed: ${error.code}, message: ${error.message}`);
+    }
+  }
+
+  // 切换循环播放模式
+  toggleLoopMode(): void {
+    this.isLoopEnabled = !this.isLoopEnabled;
   }
 
   onSliderChange(value: number, mode: SliderChangeMode): void {

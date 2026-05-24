@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="0 0 24 24" version="1.1">
+    <title>Public/ic_public_exit_fullscreen</title>
+    <defs>
+        <path d="M6,4 L10,4 L10,8 L6,8 Z M6,16 L10,16 L10,20 L6,20 Z M14,4 L18,4 L18,8 L14,8 Z M14,16 L18,16 L18,20 L14,20 Z" id="_path-1"/>
+    </defs>
+    <g id="_Public/ic_public_exit_fullscreen" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
+        <mask id="_mask-2" fill="white">
+            <use xlink:href="#_path-1"/>
+        </mask>
+        <g id="_color/#ffffff" mask="url(#_mask-2)" fill="#ffffff" fill-opacity="0.9">
+            <rect x="0" y="0" width="24" height="24"/>
+        </g>
+    </g>
+</svg>

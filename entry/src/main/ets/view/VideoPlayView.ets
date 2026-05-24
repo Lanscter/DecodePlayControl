@@ -45,6 +45,10 @@ export struct VideoPlayView {
   // 控制栏显示状态
   @State showControls: boolean = true;
 
+  // 循环按钮动画状态
+  @State loopAnimating: boolean = false;
+  @State loopScale: number = 1.0;
+
   aboutToAppear(): void {
     this.viewModel.videoSources = this.videoSources;
     this.viewModel.setUIContext(this.getUIContext());
@@ -63,6 +67,29 @@ export struct VideoPlayView {
       this.tapTimerId = -1;
     }
     this.tapCount = 0;
+  }
+
+  // 循环按钮切换动画
+  showLoopToggleAnimation(): void {
+    this.loopAnimating = true;
+    this.loopScale = 0.8;
+    
+    animateTo({
+      duration: 200,
+      curve: Curve.EaseOut
+    }, () => {
+      this.loopScale = 1.2;
+    });
+    
+    setTimeout(() => {
+      animateTo({
+        duration: 200,
+        curve: Curve.EaseIn
+      }, () => {
+        this.loopScale = 1.0;
+        this.loopAnimating = false;
+      });
+    }, 200);
   }
 
   // 启动双击检测计时器
@@ -232,14 +259,28 @@ export struct VideoPlayView {
   @Builder
   PlaybackControls() {
     Row() {
+      // 左侧：播放按钮 - 固定宽度
       this.PlayPauseButton()
-      this.TimeSlider()
-      this.SpeedButton()
-      this.FullScreenButton()
+      
+      // 中间：时间滑块区域 - 占据大部分空间
+      Row() {
+        this.TimeSlider()
+      }
+      .layoutWeight(1)  // 占据所有剩余空间
+      .margin({ left: '6vp', right: '6vp' })  // 进一步减小边距
+      
+      // 右侧：功能按钮组 - 调整宽度以适应更大的按钮
+      Row() {
+        this.LoopButton()
+        this.SpeedButton()
+        this.FullScreenButton()
+      }
+      .width('125vp')  // 增加宽度以适应更大的按钮
+      .justifyContent(FlexAlign.SpaceBetween)
     }
     .width('100%')
     .height('16%')
-    .padding(this.isFullScreen ? { left: '36vp', right: '36vp' } : 0)
+    .padding(this.isFullScreen ? { left: '24vp', right: '24vp' } : { left: '12vp', right: '12vp' })
     .justifyContent(FlexAlign.SpaceBetween)
     .visibility(this.viewModel.isSpeedListVisible ? Visibility.Hidden : Visibility.Visible)
   }
@@ -249,44 +290,60 @@ export struct VideoPlayView {
     Row() {
       Image(this.viewModel.playState === PlayerState.PLAYING ?
         $r('app.media.ic_public_pause') : $r('app.media.ic_public_play'))
-        .width('25vp')
-        .height('25vp')
+        .width('28vp')  // 进一步增大图标
+        .height('28vp')
         .onClick(() => {
           this.viewModel.playState = this.viewModel.togglePlayPause(this.viewModel.playState);
         })
     }
-    .width('25vp')
+    .width('40vp')  // 进一步增大宽度
     .height('100%')
     .justifyContent(FlexAlign.Center)
+    .backgroundColor('#10F67609')  // 使用 ARGB 格式：10 = 6% 透明度，F67609 = 橙色
   }
 
   @Builder
   TimeSlider() {
     Row() {
+      // 当前时间 - 优化宽度
       Text(getShowTime(this.viewModel.currentTime))
         .fontColor('#FFFFFF')
-        .fontSize('12fp')
+        .fontSize('10fp')  // 稍微增大字体
+        .width('36vp')     // 进一步减小宽度
+        .textAlign(TextAlign.End)
+        .margin({ right: '4vp' })  // 减小边距
 
-      Slider({
-        value: this.viewModel.currentTime,
-        min: 0,
-        max: this.viewModel.durationTime
-      })
-        .width(this.isFullScreen ? '90%' : '70%')
-        .selectedColor('#F67609')
-        .trackColor('#464642')
-        .enabled(!this.viewModel.isSeek)
-        .onChange((value: number, mode: SliderChangeMode) => {
-          this.viewModel.onSliderChange(value, mode);
+      // 进度条 - 使用弹性布局占据剩余空间
+      Row() {
+        Slider({
+          value: this.viewModel.currentTime,
+          min: 0,
+          max: this.viewModel.durationTime
         })
+          .width('100%')
+          .selectedColor('#F67609')
+          .trackColor('#464642')
+          .enabled(!this.viewModel.isSeek)
+          .onChange((value: number, mode: SliderChangeMode) => {
+            this.viewModel.onSliderChange(value, mode);
+          })
+      }
+      .layoutWeight(1)  // 占据剩余空间
+      .height('100%')
+      .justifyContent(FlexAlign.Center)
 
+      // 总时间 - 优化宽度
       Text(getShowTime(this.viewModel.durationTime))
         .fontColor('#FFFFFF')
-        .fontSize('12fp')
+        .fontSize('10fp')  // 稍微增大字体
+        .width('36vp')     // 进一步减小宽度
+        .textAlign(TextAlign.Start)
+        .margin({ left: '4vp' })  // 减小边距
     }
-    .width(this.isFullScreen ? '90%' : '70%')
+    .width('100%')
     .height('100%')
     .justifyContent(FlexAlign.Center)
+    .alignItems(VerticalAlign.Center)
   }
 
   @Builder
@@ -294,31 +351,78 @@ export struct VideoPlayView {
     Row() {
       Text(this.viewModel.speedText)
         .fontColor('#FFFFFF')
-        .fontSize('14fp')
+        .fontSize('14fp')  // 与循环按钮保持一致
+        .fontWeight(FontWeight.Medium)  // 中等粗细
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
     }
-    .width(this.isFullScreen ? '5%' : '14%')
+    .width('40vp')  // 按钮宽度
     .height('100%')
     .justifyContent(FlexAlign.Center)
+    .alignItems(VerticalAlign.Center)  // 垂直居中
+    .backgroundColor('#10F67609')  // 使用 ARGB 格式：10 = 6% 透明度，F67609 = 橙色
     .onClick(() => {
       this.viewModel.toggleSpeedList();
     })
   }
 
   @Builder
-  FullScreenButton() {
-    if (!this.isFullScreen) {
-      Row() {
-        Image($r('app.media.ic_public_enlarge'))
-          .width('25vp')
-          .height('25vp')
+  LoopButton() {
+    Row() {
+      // 循环按钮 - 使用文字"循环"
+      Text('循环')
+        .fontColor(this.viewModel.isLoopEnabled ? '#F67609' : '#CCCCCC')  // 启用时为橙色，禁用时为灰色
+        .fontSize('14fp')  // 字体大小
+        .fontWeight(FontWeight.Medium)  // 中等粗细
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .scale({ x: this.loopScale, y: this.loopScale })
+      
+      // 动画效果层
+      if (this.loopAnimating) {
+        Circle()
+          .width('36vp')  // 增大动画层
+          .height('36vp')
+          .fill('#20F67609') // 使用 ARGB 格式：20 = 13% 透明度，F67609 = 橙色
+          .scale({ x: this.loopScale, y: this.loopScale })
+          .opacity(0.8)
       }
-      .width('8%')
-      .height('100%')
-      .justifyContent(FlexAlign.Center)
-      .onClick(() => {
-        this.isFullScreen = !this.isFullScreen;
-      })
     }
+    .width('40vp')  // 按钮宽度
+    .height('100%')
+    .justifyContent(FlexAlign.Center)
+    .alignItems(VerticalAlign.Center)  // 垂直居中
+    .backgroundColor('#10F67609')  // 与其他按钮保持一致，使用浅橙色背景
+    .onClick(() => {
+      // 切换循环模式
+      this.viewModel.toggleLoopMode();
+      // 添加点击动画效果
+      this.showLoopToggleAnimation();
+    })
+  }
+
+  @Builder
+  FullScreenButton() {
+    Row() {
+      // 使用修复后的SVG图标
+      // 版本2：最大化/最小化符号
+      // 全屏时显示"🗕"（最小化按钮，退出全屏）
+      // 正常时显示"🗖"（最大化按钮，进入全屏）
+      Text(this.isFullScreen ? '🗕' : '🗖')
+        .fontSize('20fp')
+        .fontColor('#FFFFFF')
+        .fontWeight(FontWeight.Bold)
+    }
+    .width('40vp')  // 与其他按钮保持一致
+    .height('100%')
+    .justifyContent(FlexAlign.Center)
+    .alignItems(VerticalAlign.Center)  // 垂直居中
+    .backgroundColor('#10F67609')  // 添加背景色，与其他按钮保持一致
+    .onClick(() => {
+      console.log('Fullscreen button clicked, current isFullScreen:', this.isFullScreen);
+      this.isFullScreen = !this.isFullScreen;
+      console.log('After toggle, isFullScreen:', this.isFullScreen);
+    })
   }
 
   @Builder

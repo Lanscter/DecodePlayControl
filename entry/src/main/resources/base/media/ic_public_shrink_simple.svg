@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="24px" height="24px" viewBox="0 0 24 24" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+    <title>Public/ic_public_shrink_simple</title>
+    <defs>
+        <!-- 缩小图标：四个箭头向内 -->
+        <path d="M8,4 L16,4 L16,8 L20,8 L20,16 L16,16 L16,20 L8,20 L8,16 L4,16 L4,8 L8,8 Z" id="path-1"></path>
+    </defs>
+    <g id="Public/ic_public_shrink_simple" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
+        <mask id="mask-2" fill="white">
+            <use xlink:href="#path-1"></use>
+        </mask>
+        <g id="形状" fill-rule="nonzero"></g>
+        <g id="编组" mask="url(#mask-2)" fill="#ffffff" fill-opacity="0.9">
+            <g id="color/#ffffff">
+                <rect x="0" y="0" width="24" height="24"></rect>
+            </g>
+        </g>
+    </g>
+</svg>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" version="1.1">
+    <title>Public/ic_public_loop_on</title>
+    <g id="Public/ic_public_loop_on" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
+        <!-- 文字图标：循环 -->
+        <rect x="0" y="0" width="24" height="24" fill="#F67609" rx="4"/>
+        <text x="12" y="16" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#FFFFFF">循环</text>
+    </g>
+</svg>

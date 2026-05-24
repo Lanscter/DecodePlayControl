@@ -19,5 +19,6 @@
 export enum PlayerState {
   IDLE = 0,
   PLAYING = 1,
-  PAUSE = 2
+  PAUSE = 2,
+  ENDED = 3  // 播放结束状态
 }

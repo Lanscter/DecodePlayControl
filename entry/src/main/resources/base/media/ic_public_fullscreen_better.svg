@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="24px" height="24px" viewBox="0 0 24 24" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+    <title>Public/ic_public_fullscreen_better</title>
+    <defs>
+        <!-- 全屏图标：四个箭头向外 -->
+        <path d="M4,4 L6,4 L6,6 L4,6 Z M4,18 L6,18 L6,20 L4,20 Z M18,4 L20,4 L20,6 L18,6 Z M18,18 L20,18 L20,20 L18,20 Z" id="path-1"></path>
+    </defs>
+    <g id="Public/ic_public_fullscreen_better" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
+        <mask id="mask-2" fill="white">
+            <use xlink:href="#path-1"></use>
+        </mask>
+        <g id="形状" fill-rule="nonzero"></g>
+        <g id="编组" mask="url(#mask-2)" fill="#ffffff" fill-opacity="0.9">
+            <g id="color/#ffffff">
+                <rect x="0" y="0" width="24" height="24"></rect>
+            </g>
+        </g>
+    </g>
+</svg>
