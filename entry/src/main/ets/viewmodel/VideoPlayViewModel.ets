@@ -36,6 +36,7 @@ export class VideoPlayViewModel {
   @Track isSeek: boolean = false;
   @Track playState: PlayerState = PlayerState.IDLE;
   @Track isLoopEnabled: boolean = false;  // 循环播放开关
+  @Track isLocked: boolean = false;  // 锁屏状态开关
 
   public videoSources: resourceManager.RawFileDescriptor[] = [];
   public nativePlayerObj: bigint = BigInt(0);
@@ -184,6 +185,11 @@ export class VideoPlayViewModel {
     this.isLoopEnabled = !this.isLoopEnabled;
   }
 
+  // 切换锁屏模式
+  toggleLockMode(): void {
+    this.isLocked = !this.isLocked;
+  }
+
   onSliderChange(value: number, mode: SliderChangeMode): void {
     this.currentTime = value;
     
@@ -214,7 +220,10 @@ export class VideoPlayViewModel {
   }
 
   toggleSpeedList(): void {
-    this.isSpeedListVisible = true;
+    // 锁屏状态下不显示速度列表
+    if (!this.isLocked) {
+      this.isSpeedListVisible = true;
+    }
   }
 
   hideSpeedList(): void {

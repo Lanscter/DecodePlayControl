@@ -132,15 +132,21 @@ export struct VideoPlayView {
 
   // 处理单次点击
   handleSingleTap(): void {
-    // 切换控制栏的显示/隐藏状态
-    this.showControls = !this.showControls;
+    // 如果锁屏状态激活，则不切换控制栏显示
+    if (!this.viewModel.isLocked) {
+      // 切换控制栏的显示/隐藏状态
+      this.showControls = !this.showControls;
+    }
   }
 
   // 处理双击
   handleDoubleTap(): void {
-    // 双击视频区域，切换播放/暂停状态
-    if (this.viewModel.playState === PlayerState.PLAYING || this.viewModel.playState === PlayerState.PAUSE) {
-      this.viewModel.playState = this.viewModel.togglePlayPause(this.viewModel.playState);
+    // 锁屏状态下禁用双击暂停功能
+    if (!this.viewModel.isLocked) {
+      // 双击视频区域，切换播放/暂停状态
+      if (this.viewModel.playState === PlayerState.PLAYING || this.viewModel.playState === PlayerState.PAUSE) {
+        this.viewModel.playState = this.viewModel.togglePlayPause(this.viewModel.playState);
+      }
     }
   }
 
@@ -170,6 +176,8 @@ export struct VideoPlayView {
         if (this.showControls) {
           this.ControlOverlay()
         }
+        // 独立的锁屏图标，显示在视频左侧中间位置，仅在全屏模式下显示
+        this.LockIcon()
         // 使用if条件控制速度列表的显示/隐藏，而不是visibility属性
         if (this.viewModel.isSpeedListVisible) {
           this.SpeedListOverlay()
@@ -237,6 +245,10 @@ export struct VideoPlayView {
         .hitTestBehavior(1) // 按钮拦截点击事件，防止冒泡到Row
         .onClick(() => {
           this.isFullScreen = false;
+          // 退出全屏时自动解锁
+          if (this.viewModel.isLocked) {
+            this.viewModel.isLocked = false;
+          }
         })
 
       Text($r('app.string.Video_name'))
@@ -259,8 +271,11 @@ export struct VideoPlayView {
   @Builder
   PlaybackControls() {
     Row() {
-      // 左侧：播放按钮 - 固定宽度
-      this.PlayPauseButton()
+      // 左侧：播放按钮
+      Row() {
+        this.PlayPauseButton()
+      }
+      .justifyContent(FlexAlign.Start)
       
       // 中间：时间滑块区域 - 占据大部分空间
       Row() {
@@ -292,8 +307,12 @@ export struct VideoPlayView {
         $r('app.media.ic_public_pause') : $r('app.media.ic_public_play'))
         .width('28vp')  // 进一步增大图标
         .height('28vp')
+        .opacity(this.viewModel.isLocked ? 0.5 : 1.0)  // 锁屏时降低透明度
         .onClick(() => {
-          this.viewModel.playState = this.viewModel.togglePlayPause(this.viewModel.playState);
+          // 锁屏状态下禁用播放/暂停功能
+          if (!this.viewModel.isLocked) {
+            this.viewModel.playState = this.viewModel.togglePlayPause(this.viewModel.playState);
+          }
         })
     }
     .width('40vp')  // 进一步增大宽度
@@ -321,11 +340,14 @@ export struct VideoPlayView {
           max: this.viewModel.durationTime
         })
           .width('100%')
-          .selectedColor('#F67609')
+          .selectedColor(this.viewModel.isLocked ? '#666666' : '#F67609')  // 锁屏时使用灰色
           .trackColor('#464642')
-          .enabled(!this.viewModel.isSeek)
+          .enabled(!this.viewModel.isSeek && !this.viewModel.isLocked)  // 锁屏时禁用
           .onChange((value: number, mode: SliderChangeMode) => {
-            this.viewModel.onSliderChange(value, mode);
+            // 锁屏状态下禁用进度条拖动
+            if (!this.viewModel.isLocked) {
+              this.viewModel.onSliderChange(value, mode);
+            }
           })
       }
       .layoutWeight(1)  // 占据剩余空间
@@ -350,7 +372,7 @@ export struct VideoPlayView {
   SpeedButton() {
     Row() {
       Text(this.viewModel.speedText)
-        .fontColor('#FFFFFF')
+        .fontColor(this.viewModel.isLocked ? '#666666' : '#FFFFFF')  // 锁屏时为深灰色
         .fontSize('14fp')  // 与循环按钮保持一致
         .fontWeight(FontWeight.Medium)  // 中等粗细
         .maxLines(1)
@@ -360,9 +382,12 @@ export struct VideoPlayView {
     .height('100%')
     .justifyContent(FlexAlign.Center)
     .alignItems(VerticalAlign.Center)  // 垂直居中
-    .backgroundColor('#10F67609')  // 使用 ARGB 格式：10 = 6% 透明度，F67609 = 橙色
+    .backgroundColor(this.viewModel.isLocked ? '#10333333' : '#10F67609')  // 锁屏时使用深灰色背景
     .onClick(() => {
-      this.viewModel.toggleSpeedList();
+      // 锁屏状态下禁用速度选择功能
+      if (!this.viewModel.isLocked) {
+        this.viewModel.toggleSpeedList();
+      }
     })
   }
 
@@ -371,7 +396,7 @@ export struct VideoPlayView {
     Row() {
       // 循环按钮 - 使用文字"循环"
       Text('循环')
-        .fontColor(this.viewModel.isLoopEnabled ? '#F67609' : '#CCCCCC')  // 启用时为橙色，禁用时为灰色
+        .fontColor(this.viewModel.isLocked ? '#666666' : (this.viewModel.isLoopEnabled ? '#F67609' : '#CCCCCC'))  // 锁屏时为深灰色，启用时为橙色，禁用时为浅灰色
         .fontSize('14fp')  // 字体大小
         .fontWeight(FontWeight.Medium)  // 中等粗细
         .maxLines(1)
@@ -392,13 +417,48 @@ export struct VideoPlayView {
     .height('100%')
     .justifyContent(FlexAlign.Center)
     .alignItems(VerticalAlign.Center)  // 垂直居中
-    .backgroundColor('#10F67609')  // 与其他按钮保持一致，使用浅橙色背景
+    .backgroundColor(this.viewModel.isLocked ? '#10333333' : '#10F67609')  // 锁屏时使用深灰色背景
     .onClick(() => {
-      // 切换循环模式
-      this.viewModel.toggleLoopMode();
-      // 添加点击动画效果
-      this.showLoopToggleAnimation();
+      // 锁屏状态下禁用循环功能
+      if (!this.viewModel.isLocked) {
+        // 切换循环模式
+        this.viewModel.toggleLoopMode();
+        // 添加点击动画效果
+        this.showLoopToggleAnimation();
+      }
     })
+  }
+
+  @Builder
+  LockIcon() {
+    // 独立的锁屏图标，显示在视频左侧中间位置
+    // 只在全屏模式下显示
+    if (this.isFullScreen) {
+      Column() {
+        Row() {
+          // 锁屏图标 - 使用SVG图标保持黑白风格
+          Image(this.viewModel.isLocked ? $r('app.media.ic_public_lock') : $r('app.media.ic_public_unlock'))
+            .width('28vp')
+            .height('28vp')
+        }
+        .width('56vp')  // 图标容器大小
+        .height('56vp')
+        .justifyContent(FlexAlign.Center)
+        .alignItems(VerticalAlign.Center)
+        .backgroundColor(this.viewModel.isLocked ? '#20AAAAAA' : '#20000000')  // 锁定时为浅灰色半透明，解锁时为半透明黑色
+        .borderRadius('28vp')  // 圆形
+        .onClick(() => {
+          // 切换锁屏模式
+          this.viewModel.toggleLockMode();
+          // 当激活锁屏时，确保控制栏显示
+          if (this.viewModel.isLocked) {
+            this.showControls = true;
+          }
+        })
+      }
+      .position({ x: '24vp', y: '50%' })  // 左侧中间位置
+      .margin({ top: '-28vp' })  // 向上偏移一半高度以居中
+    }
   }
 
   @Builder
@@ -410,18 +470,25 @@ export struct VideoPlayView {
       // 正常时显示"🗖"（最大化按钮，进入全屏）
       Text(this.isFullScreen ? '🗕' : '🗖')
         .fontSize('20fp')
-        .fontColor('#FFFFFF')
+        .fontColor(this.viewModel.isLocked ? '#666666' : '#FFFFFF')  // 锁屏时为深灰色
         .fontWeight(FontWeight.Bold)
     }
     .width('40vp')  // 与其他按钮保持一致
     .height('100%')
     .justifyContent(FlexAlign.Center)
     .alignItems(VerticalAlign.Center)  // 垂直居中
-    .backgroundColor('#10F67609')  // 添加背景色，与其他按钮保持一致
+    .backgroundColor(this.viewModel.isLocked ? '#10333333' : '#10F67609')  // 锁屏时使用深灰色背景
     .onClick(() => {
-      console.log('Fullscreen button clicked, current isFullScreen:', this.isFullScreen);
-      this.isFullScreen = !this.isFullScreen;
-      console.log('After toggle, isFullScreen:', this.isFullScreen);
+      // 锁屏状态下只允许退出全屏，不允许进入全屏
+      if (!this.viewModel.isLocked || this.isFullScreen) {
+        console.log('Fullscreen button clicked, current isFullScreen:', this.isFullScreen);
+        this.isFullScreen = !this.isFullScreen;
+        console.log('After toggle, isFullScreen:', this.isFullScreen);
+        // 退出全屏时自动解锁
+        if (!this.isFullScreen && this.viewModel.isLocked) {
+          this.viewModel.isLocked = false;
+        }
+      }
     })
   }
 
@@ -442,7 +509,10 @@ export struct VideoPlayView {
               .justifyContent(FlexAlign.Center)
               .alignItems(HorizontalAlign.Center)
               .onClick(() => {
-                this.viewModel.onSpeedSelected(item, index);
+                // 锁屏状态下禁用速度选择
+                if (!this.viewModel.isLocked) {
+                  this.viewModel.onSpeedSelected(item, index);
+                }
               })
             }
           }, (item: number, index: number) => {
@@ -469,6 +539,7 @@ export struct VideoPlayView {
     .height('100%')
     .justifyContent(FlexAlign.End)
     .onClick(() => {
+      // 锁屏状态下也允许关闭速度列表
       this.viewModel.hideSpeedList();
     })
   }
@@ -550,9 +621,12 @@ export struct VideoPlayView {
   }
 
   private async onVideoSelected(index: number, rawDes: resourceManager.RawFileDescriptor): Promise<void> {
-    const newState = await this.viewModel.onVideoSelected(index, rawDes);
-    if (newState !== null) {
-      this.viewModel.playState = newState;
+    // 锁屏状态下禁用视频选择
+    if (!this.viewModel.isLocked) {
+      const newState = await this.viewModel.onVideoSelected(index, rawDes);
+      if (newState !== null) {
+        this.viewModel.playState = newState;
+      }
     }
   }
 }
