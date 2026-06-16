@@ -28,6 +28,20 @@ const NORMAL_SIZE = '100%';
 const WIDTH_SIZE = '100%';
 const DOUBLE_TAP_INTERVAL = 300; // 双击间隔时间，单位毫秒
 
+// 颜色常量
+const DAY_MODE_BUTTON_BG = '#00000000';        // 日间模式按钮背景（完全透明）
+const DAY_MODE_BUTTON_TEXT = '#FFFFFF';        // 日间模式按钮文字颜色（白色）
+const DAY_MODE_LOCKED_BUTTON_BG = '#00000000'; // 日间模式锁屏按钮背景（完全透明）
+const DAY_MODE_LOCKED_BUTTON_TEXT = '#666666'; // 日间模式锁屏按钮文字
+
+const NIGHT_MODE_BUTTON_BG = '#00000000';      // 夜间模式按钮背景（完全透明）
+const NIGHT_MODE_BUTTON_TEXT = '#A0A0A0';      // 夜间模式按钮文字颜色（青灰色）
+const NIGHT_MODE_LOCKED_BUTTON_BG = '#00000000'; // 夜间模式锁屏按钮背景（完全透明）
+const NIGHT_MODE_LOCKED_BUTTON_TEXT = '#888888'; // 夜间模式锁屏按钮文字
+
+const NIGHT_MODE_CONTROL_BG = '#40000000';     // 夜间模式控制栏背景（25%透明黑色）
+const NIGHT_MODE_VIDEO_FILTER = '#80000000';   // 夜间模式视频滤镜（50%透明黑色）
+
 @Component
 export struct VideoPlayView {
   @ObjectLink viewModel: VideoPlayViewModel;
@@ -172,16 +186,27 @@ export struct VideoPlayView {
     Column() {
       Stack() {
         this.XComponentView()
+        // 夜间模式滤镜层
+        if (this.viewModel.isNightMode) {
+          Rect()
+            .width('100%')
+            .height('100%')
+            .fill(this.getVideoFilterColor())  // 夜间模式视频滤镜
+        }
+        // 独立的锁屏图标，显示在视频左侧中间位置，仅在全屏模式下显示
+        this.LockIcon()
         // 使用if条件控制控制栏的显示/隐藏，而不是visibility属性
         if (this.showControls) {
           this.ControlOverlay()
         }
-        // 独立的锁屏图标，显示在视频左侧中间位置，仅在全屏模式下显示
-        this.LockIcon()
         // 使用if条件控制速度列表的显示/隐藏，而不是visibility属性
         if (this.viewModel.isSpeedListVisible) {
           this.SpeedListOverlay()
         }
+
+        
+        // 独立的夜间模式图标，显示在视频右侧中间位置
+        this.NightModeIcon()
       }
       .width('100%')
       .height(this.isFullScreen ? '100%' : '35%')
@@ -233,7 +258,7 @@ export struct VideoPlayView {
     .height('100%')
     .justifyContent(FlexAlign.End)
     .padding({ left: '16vp', right: '16vp' })
-    .backgroundColor('#00000000') // 完全透明背景
+    .backgroundColor(this.getControlBarBackgroundColor()) // 夜间模式时使用深色背景
   }
 
   @Builder
@@ -252,7 +277,7 @@ export struct VideoPlayView {
         })
 
       Text($r('app.string.Video_name'))
-        .fontColor('#FFFFFF')
+        .fontColor(this.viewModel.isNightMode ? '#A0A0A0' : '#FFFFFF')
         .fontSize('20fp')
         .fontWeight(FontWeight.Medium)
         .margin({ left: '12vp' })
@@ -284,13 +309,13 @@ export struct VideoPlayView {
       .layoutWeight(1)  // 占据所有剩余空间
       .margin({ left: '6vp', right: '6vp' })  // 进一步减小边距
       
-      // 右侧：功能按钮组 - 调整宽度以适应更大的按钮
+      // 右侧：功能按钮组 - 调整宽度以适应3个按钮
       Row() {
         this.LoopButton()
         this.SpeedButton()
         this.FullScreenButton()
       }
-      .width('125vp')  // 增加宽度以适应更大的按钮
+      .width('120vp')  // 减小宽度以适应3个按钮
       .justifyContent(FlexAlign.SpaceBetween)
     }
     .width('100%')
@@ -304,9 +329,11 @@ export struct VideoPlayView {
   PlayPauseButton() {
     Row() {
       Image(this.viewModel.playState === PlayerState.PLAYING ?
-        $r('app.media.ic_public_pause') : $r('app.media.ic_public_play'))
+        (this.viewModel.isNightMode ? $r('app.media.ic_public_pause_night') : $r('app.media.ic_public_pause')) : 
+        (this.viewModel.isNightMode ? $r('app.media.ic_public_play_night') : $r('app.media.ic_public_play')))
         .width('28vp')  // 进一步增大图标
         .height('28vp')
+
         .opacity(this.viewModel.isLocked ? 0.5 : 1.0)  // 锁屏时降低透明度
         .onClick(() => {
           // 锁屏状态下禁用播放/暂停功能
@@ -318,7 +345,7 @@ export struct VideoPlayView {
     .width('40vp')  // 进一步增大宽度
     .height('100%')
     .justifyContent(FlexAlign.Center)
-    .backgroundColor('#10F67609')  // 使用 ARGB 格式：10 = 6% 透明度，F67609 = 橙色
+    .backgroundColor(this.getButtonBackgroundColor())  // 根据夜间模式切换背景色
   }
 
   @Builder
@@ -326,7 +353,7 @@ export struct VideoPlayView {
     Row() {
       // 当前时间 - 优化宽度
       Text(getShowTime(this.viewModel.currentTime))
-        .fontColor('#FFFFFF')
+        .fontColor(this.getButtonTextColor())
         .fontSize('10fp')  // 稍微增大字体
         .width('36vp')     // 进一步减小宽度
         .textAlign(TextAlign.End)
@@ -340,8 +367,9 @@ export struct VideoPlayView {
           max: this.viewModel.durationTime
         })
           .width('100%')
-          .selectedColor(this.viewModel.isLocked ? '#666666' : '#F67609')  // 锁屏时使用灰色
-          .trackColor('#464642')
+          .selectedColor(this.viewModel.isLocked ? '#666666' : (this.viewModel.isNightMode ? '#336699' : '#F67609'))  // 锁屏时使用灰色，夜间模式使用深蓝色
+          .trackColor(this.viewModel.isNightMode ? '#333333' : '#464642')
+          .blockColor(this.viewModel.isNightMode ? '#A0A0A0' : '#FFFFFF')  // 滑块颜色：夜间青灰色，日间白色
           .enabled(!this.viewModel.isSeek && !this.viewModel.isLocked)  // 锁屏时禁用
           .onChange((value: number, mode: SliderChangeMode) => {
             // 锁屏状态下禁用进度条拖动
@@ -356,7 +384,7 @@ export struct VideoPlayView {
 
       // 总时间 - 优化宽度
       Text(getShowTime(this.viewModel.durationTime))
-        .fontColor('#FFFFFF')
+        .fontColor(this.getButtonTextColor())
         .fontSize('10fp')  // 稍微增大字体
         .width('36vp')     // 进一步减小宽度
         .textAlign(TextAlign.Start)
@@ -372,7 +400,7 @@ export struct VideoPlayView {
   SpeedButton() {
     Row() {
       Text(this.viewModel.speedText)
-        .fontColor(this.viewModel.isLocked ? '#666666' : '#FFFFFF')  // 锁屏时为深灰色
+        .fontColor(this.getButtonTextColor())  // 根据夜间模式切换文字颜色
         .fontSize('14fp')  // 与循环按钮保持一致
         .fontWeight(FontWeight.Medium)  // 中等粗细
         .maxLines(1)
@@ -382,7 +410,7 @@ export struct VideoPlayView {
     .height('100%')
     .justifyContent(FlexAlign.Center)
     .alignItems(VerticalAlign.Center)  // 垂直居中
-    .backgroundColor(this.viewModel.isLocked ? '#10333333' : '#10F67609')  // 锁屏时使用深灰色背景
+    .backgroundColor(this.getButtonBackgroundColor())  // 根据夜间模式切换背景色
     .onClick(() => {
       // 锁屏状态下禁用速度选择功能
       if (!this.viewModel.isLocked) {
@@ -396,7 +424,7 @@ export struct VideoPlayView {
     Row() {
       // 循环按钮 - 使用文字"循环"
       Text('循环')
-        .fontColor(this.viewModel.isLocked ? '#666666' : (this.viewModel.isLoopEnabled ? '#F67609' : '#CCCCCC'))  // 锁屏时为深灰色，启用时为橙色，禁用时为浅灰色
+        .fontColor(this.viewModel.isLocked ? '#666666' : (this.viewModel.isLoopEnabled ? (this.viewModel.isNightMode ? '#336699' : '#F67609') : (this.viewModel.isNightMode ? '#A0A0A0' : '#FFFFFF')))  // 锁屏时为深灰色，启用时根据夜间模式切换颜色，禁用时根据夜间模式切换颜色
         .fontSize('14fp')  // 字体大小
         .fontWeight(FontWeight.Medium)  // 中等粗细
         .maxLines(1)
@@ -408,7 +436,7 @@ export struct VideoPlayView {
         Circle()
           .width('36vp')  // 增大动画层
           .height('36vp')
-          .fill('#20F67609') // 使用 ARGB 格式：20 = 13% 透明度，F67609 = 橙色
+          .fill('#00000000') // 完全透明背景
           .scale({ x: this.loopScale, y: this.loopScale })
           .opacity(0.8)
       }
@@ -417,7 +445,7 @@ export struct VideoPlayView {
     .height('100%')
     .justifyContent(FlexAlign.Center)
     .alignItems(VerticalAlign.Center)  // 垂直居中
-    .backgroundColor(this.viewModel.isLocked ? '#10333333' : '#10F67609')  // 锁屏时使用深灰色背景
+    .backgroundColor(this.getButtonBackgroundColor())  // 根据夜间模式切换背景色
     .onClick(() => {
       // 锁屏状态下禁用循环功能
       if (!this.viewModel.isLocked) {
@@ -436,8 +464,9 @@ export struct VideoPlayView {
     if (this.isFullScreen) {
       Column() {
         Row() {
-          // 锁屏图标 - 使用SVG图标保持黑白风格
-          Image(this.viewModel.isLocked ? $r('app.media.ic_public_lock') : $r('app.media.ic_public_unlock'))
+          // 锁屏图标 - 使用SVG图标
+          Image(this.viewModel.isLocked ? $r('app.media.ic_public_lock') : 
+                (this.viewModel.isNightMode ? $r('app.media.ic_public_unlock_night') : $r('app.media.ic_public_unlock')))
             .width('28vp')
             .height('28vp')
         }
@@ -445,7 +474,7 @@ export struct VideoPlayView {
         .height('56vp')
         .justifyContent(FlexAlign.Center)
         .alignItems(VerticalAlign.Center)
-        .backgroundColor(this.viewModel.isLocked ? '#20AAAAAA' : '#20000000')  // 锁定时为浅灰色半透明，解锁时为半透明黑色
+        .backgroundColor('#40000000')  // 半透明黑色背景，便于调试
         .borderRadius('28vp')  // 圆形
         .onClick(() => {
           // 切换锁屏模式
@@ -462,6 +491,37 @@ export struct VideoPlayView {
   }
 
   @Builder
+  NightModeIcon() {
+    // 独立的夜间模式图标，显示在视频右侧中间位置
+    // 始终显示，不限于全屏模式
+    Column() {
+      Row() {
+        // 夜间模式图标 - 使用SVG图标
+        Image(this.viewModel.isNightMode ? $r('app.media.ic_night_mode_night') : $r('app.media.ic_night_mode_day'))
+          .width('28vp')
+          .height('28vp')
+      }
+      .width('56vp')  // 图标容器大小
+      .height('56vp')
+      .justifyContent(FlexAlign.Center)
+      .alignItems(VerticalAlign.Center)
+      .backgroundColor('#40000000')  // 半透明黑色背景，与锁屏按钮一致
+      .borderRadius('28vp')  // 圆形
+      .onClick(() => {
+        // 切换夜间模式
+        console.log('夜间模式按钮被点击');
+        this.viewModel.toggleNightMode();
+      })
+    }
+    .position({ 
+      x: this.isFullScreen ? '90%' : '85%',  // 全屏时90%位置（在黑边内），非全屏时85%位置
+      y: '50%'
+    })  // 调整位置：右侧中间偏右，垂直居中，与锁屏按钮对称
+    .margin({ top: '-28vp' })  // 向上偏移一半高度以居中
+    .zIndex(1002)  // 确保显示在最上层
+  }
+
+  @Builder
   FullScreenButton() {
     Row() {
       // 使用修复后的SVG图标
@@ -470,14 +530,14 @@ export struct VideoPlayView {
       // 正常时显示"🗖"（最大化按钮，进入全屏）
       Text(this.isFullScreen ? '🗕' : '🗖')
         .fontSize('20fp')
-        .fontColor(this.viewModel.isLocked ? '#666666' : '#FFFFFF')  // 锁屏时为深灰色
+        .fontColor(this.getButtonTextColor())  // 根据夜间模式切换文字颜色
         .fontWeight(FontWeight.Bold)
     }
     .width('40vp')  // 与其他按钮保持一致
     .height('100%')
     .justifyContent(FlexAlign.Center)
     .alignItems(VerticalAlign.Center)  // 垂直居中
-    .backgroundColor(this.viewModel.isLocked ? '#10333333' : '#10F67609')  // 锁屏时使用深灰色背景
+    .backgroundColor(this.getButtonBackgroundColor())  // 根据夜间模式切换背景色
     .onClick(() => {
       // 锁屏状态下只允许退出全屏，不允许进入全屏
       if (!this.viewModel.isLocked || this.isFullScreen) {
@@ -493,6 +553,29 @@ export struct VideoPlayView {
   }
 
   @Builder
+  NightModeButton() {
+    Row() {
+      // 夜间模式按钮 - 使用SVG图标
+      // 日间模式显示太阳图标（白色），表示当前是日间模式
+      // 夜间模式显示月亮图标（青灰色），表示当前是夜间模式
+      Image(this.viewModel.isNightMode ? $r('app.media.ic_night_mode_night') : $r('app.media.ic_night_mode_day'))
+        .width('28vp')
+        .height('28vp')
+    }
+    .width('40vp')  // 与其他按钮保持一致
+    .height('100%')
+    .justifyContent(FlexAlign.Center)
+    .alignItems(VerticalAlign.Center)  // 垂直居中
+    .backgroundColor(this.getButtonBackgroundColor())  // 根据夜间模式切换背景色
+    .onClick(() => {
+      // 锁屏状态下禁用夜间模式切换
+      if (!this.viewModel.isLocked) {
+        this.viewModel.toggleNightMode();
+      }
+    })
+  }
+
+  @Builder
   SpeedListOverlay() {
     Row() {
       Column() {
@@ -502,7 +585,7 @@ export struct VideoPlayView {
               Column() {
                 Text(Const.VIDEO_SPEED_TEXT_ARR[index])
                   .fontSize('16fp')
-                  .fontColor(this.viewModel.chooseSpeed === item ? '#F67609' : '#FFFFFF')
+                  .fontColor(this.viewModel.chooseSpeed === item ? (this.viewModel.isNightMode ? '#336699' : '#F67609') : (this.viewModel.isNightMode ? '#A0A0A0' : '#FFFFFF'))
               }
               .width('100%')
               .height('50vp')
@@ -524,7 +607,7 @@ export struct VideoPlayView {
         .stackFromEnd(true)
         .divider({
           strokeWidth: 0.1,
-          color: '#EEEEEE',
+          color: this.viewModel.isNightMode ? '#444444' : '#EEEEEE',
           endMargin: 16,
           startMargin: 16
         })
@@ -533,7 +616,7 @@ export struct VideoPlayView {
       .height('100%')
       .padding({ top: '16vp', bottom: '36vp' })
       .justifyContent(FlexAlign.End)
-      .backgroundColor('#08ffffff')
+      .backgroundColor('#00000000')
     }
     .width('100%')
     .height('100%')
@@ -551,7 +634,7 @@ export struct VideoPlayView {
         Text($r('app.string.Video_name'))
           .fontSize('24fp')
           .fontWeight(FontWeight.Bold)
-          .fontColor('#FFFFFF')
+          .fontColor(this.viewModel.isNightMode ? '#A0A0A0' : '#FFFFFF')
       }
       .width('100%')
       .height('25%')
@@ -562,7 +645,7 @@ export struct VideoPlayView {
         Text($r('app.string.Episodes'))
           .fontSize('16fp')
           .fontWeight(FontWeight.Regular)
-          .fontColor('#FFFFFF')
+          .fontColor(this.viewModel.isNightMode ? '#A0A0A0' : '#FFFFFF')
       }
       .width('100%')
       .height('20%')
@@ -575,15 +658,15 @@ export struct VideoPlayView {
               Column() {
                 Text((index + 1).toString())
                   .fontSize('20fp')
-                  .fontColor(this.viewModel.chooseNumber === index && this.viewModel.isUse ? '#F67609' : '#FFFFFF')
+                  .fontColor(this.viewModel.chooseNumber === index && this.viewModel.isUse ? (this.viewModel.isNightMode ? '#336699' : '#F67609') : (this.viewModel.isNightMode ? '#A0A0A0' : '#FFFFFF'))
               }
               .width(40)
               .height(40)
-              .backgroundColor('#3B3A37')
+              .backgroundColor('#00000000')
               .borderRadius($r('sys.float.corner_radius_level5'))
               .justifyContent(FlexAlign.Center)
               .alignItems(HorizontalAlign.Center)
-              .borderColor(this.viewModel.chooseNumber === index && this.viewModel.isUse ? '#F67609' : '#3B3A37')
+              .borderColor(this.viewModel.chooseNumber === index && this.viewModel.isUse ? (this.viewModel.isNightMode ? '#336699' : '#F67609') : (this.viewModel.isNightMode ? '#2A2A2A' : '#3B3A37'))
               .borderWidth(1)
               .onClick(() => {
                 this.onVideoSelected(index, item);
@@ -609,6 +692,32 @@ export struct VideoPlayView {
       colors: [[0x1b1a1c, 0], [0x000000, 0.5]]
     })
     .visibility(this.isFullScreen ? Visibility.Hidden : Visibility.Visible)
+  }
+
+  // 获取按钮背景色
+  getButtonBackgroundColor(): string {
+    if (this.viewModel.isLocked) {
+      return this.viewModel.isNightMode ? NIGHT_MODE_LOCKED_BUTTON_BG : DAY_MODE_LOCKED_BUTTON_BG;
+    }
+    return this.viewModel.isNightMode ? NIGHT_MODE_BUTTON_BG : DAY_MODE_BUTTON_BG;
+  }
+
+  // 获取按钮文字颜色
+  getButtonTextColor(): string {
+    if (this.viewModel.isLocked) {
+      return this.viewModel.isNightMode ? NIGHT_MODE_LOCKED_BUTTON_TEXT : DAY_MODE_LOCKED_BUTTON_TEXT;
+    }
+    return this.viewModel.isNightMode ? NIGHT_MODE_BUTTON_TEXT : DAY_MODE_BUTTON_TEXT;
+  }
+
+  // 获取控制栏背景色
+  getControlBarBackgroundColor(): string {
+    return this.viewModel.isNightMode ? NIGHT_MODE_CONTROL_BG : '#00000000';
+  }
+
+  // 获取视频滤镜颜色
+  getVideoFilterColor(): string {
+    return this.viewModel.isNightMode ? NIGHT_MODE_VIDEO_FILTER : '#00000000';
   }
 
   @Builder

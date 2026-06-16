@@ -37,6 +37,7 @@ export class VideoPlayViewModel {
   @Track playState: PlayerState = PlayerState.IDLE;
   @Track isLoopEnabled: boolean = false;  // 循环播放开关
   @Track isLocked: boolean = false;  // 锁屏状态开关
+  @Track isNightMode: boolean = false;  // 夜间模式开关
 
   public videoSources: resourceManager.RawFileDescriptor[] = [];
   public nativePlayerObj: bigint = BigInt(0);
@@ -66,7 +67,7 @@ export class VideoPlayViewModel {
     try {
       const topWindow = await window.getLastWindow(this.hostContext);
       await topWindow.setWindowSystemBarProperties({
-        statusBarContentColor: '#FFFFFF'
+        statusBarContentColor: this.isNightMode ? '#A0A0A0' : '#FFFFFF'
       });
       
       await topWindow.setWindowKeepScreenOn(true);
@@ -188,6 +189,13 @@ export class VideoPlayViewModel {
   // 切换锁屏模式
   toggleLockMode(): void {
     this.isLocked = !this.isLocked;
+  }
+
+  // 切换夜间模式
+  toggleNightMode(): void {
+    this.isNightMode = !this.isNightMode;
+    // 更新状态栏颜色
+    this.setWindowProperties();
   }
 
   onSliderChange(value: number, mode: SliderChangeMode): void {
