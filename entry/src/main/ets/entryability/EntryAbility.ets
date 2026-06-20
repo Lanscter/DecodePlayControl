@@ -16,6 +16,7 @@
 import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
+import { BusinessError } from '@kit.BasicServicesKit';
 
 const DOMAIN = 0x0000;
 const TAG = 'ENTRY';
@@ -39,6 +40,10 @@ export default class EntryAbility extends UIAbility {
     // Main window is created, set main page for this ability
     hilog.info(DOMAIN, TAG, '%{public}s', 'Ability onWindowStageCreate');
 
+    // 应用启动时不强制设置方向，由VideoPlayView根据全屏状态动态控制
+    // 只在日志中记录，不实际设置方向，避免与VideoPlayView的方向控制冲突
+    hilog.info(DOMAIN, TAG, 'EntryAbility: 应用启动，方向控制交由VideoPlayView管理');
+
     windowStage.loadContent('pages/Index', (err) => {
       if (err.code) {
         hilog.error(DOMAIN, TAG, 'Failed to load the content. Cause: %{public}s', JSON.stringify(err));
@@ -51,6 +56,8 @@ export default class EntryAbility extends UIAbility {
       windowStage.on('windowStageEvent', (data)=>{
         if (data === window.WindowStageEventType.RESUMED) {
           this.context.eventHub.emit('onForeground');
+          // 窗口恢复时，不再强制设置竖屏方向，保持当前方向
+          hilog.info(DOMAIN, TAG, '窗口恢复：保持当前方向，不强制设置竖屏');
         } else if (data === window.WindowStageEventType.PAUSED) {
           this.context.eventHub.emit('onBackground');
         } else {

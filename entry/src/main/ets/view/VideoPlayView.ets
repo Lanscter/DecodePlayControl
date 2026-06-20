@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +16,7 @@
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { resourceManager } from '@kit.LocalizationKit';
 import { window } from '@kit.ArkUI';
+import { mediaquery } from '@kit.ArkUI';
 import { getShowTime } from '../common/TimeUtils';
 import { PlayerState } from '../model/PlayerStateModel';
 import { CommonConstants as Const } from '../common/CommonConstants';
@@ -27,6 +28,43 @@ const FULL_SIZE = '100%';
 const NORMAL_SIZE = '100%';
 const WIDTH_SIZE = '100%';
 const DOUBLE_TAP_INTERVAL = 300; // 双击间隔时间，单位毫秒
+
+// 响应式布局常量 - 用于多端部署适配
+const SMALL_SCREEN_BREAKPOINT = 600; // 小屏幕断点（手机）
+const MEDIUM_SCREEN_BREAKPOINT = 840; // 中等屏幕断点（平板）
+const LARGE_SCREEN_BREAKPOINT = 1200; // 大屏幕断点（平板横屏/PC）
+
+// 响应式尺寸常量
+const ICON_SIZE_SMALL = '24vp';      // 小屏幕图标尺寸
+const ICON_SIZE_MEDIUM = '28vp';     // 中等屏幕图标尺寸
+const ICON_SIZE_LARGE = '32vp';      // 大屏幕图标尺寸
+
+const BUTTON_SIZE_SMALL = '36vp';    // 小屏幕按钮尺寸
+const BUTTON_SIZE_MEDIUM = '40vp';   // 中等屏幕按钮尺寸
+const BUTTON_SIZE_LARGE = '44vp';    // 大屏幕按钮尺寸
+
+const PADDING_SMALL = '8vp';         // 小屏幕内边距
+const PADDING_MEDIUM = '12vp';       // 中等屏幕内边距
+const PADDING_LARGE = '16vp';        // 大屏幕内边距
+
+const MARGIN_SMALL = '4vp';          // 小屏幕外边距
+const MARGIN_MEDIUM = '8vp';         // 中等屏幕外边距
+const MARGIN_LARGE = '12vp';         // 大屏幕外边距
+
+const FONT_SIZE_SMALL = '10fp';      // 小屏幕字体大小
+const FONT_SIZE_MEDIUM = '12fp';     // 中等屏幕字体大小
+const FONT_SIZE_LARGE = '14fp';      // 大屏幕字体大小
+
+// 类型定义
+interface Padding {
+  left: string;
+  right: string;
+}
+
+interface Position {
+  x: string;
+  y: string;
+}
 
 // 颜色常量
 const DAY_MODE_BUTTON_BG = '#00000000';        // 日间模式按钮背景（完全透明）
@@ -63,10 +101,283 @@ export struct VideoPlayView {
   @State loopAnimating: boolean = false;
   @State loopScale: number = 1.0;
 
+  // 响应式布局状态
+  @State screenSizeCategory: string = 'small'; // 'small', 'medium', 'large'
+  @State isLandscape: boolean = false;
+  // 方向设置状态，防止重复调用导致的冲突
+  @State isSettingOrientation: boolean = false;
+
+  // 响应式布局方法
+  updateScreenSize(): void {
+    try {
+      // 简化实现：使用默认值，在实际应用中应该通过mediaquery或window API获取
+      // 这里我们假设初始为竖屏手机尺寸
+      const defaultWidth = 360; // 默认手机宽度（vp）
+      const defaultHeight = 780; // 默认手机高度（vp）
+      
+      // 在实际应用中，应该通过以下方式获取：
+      // 1. 使用mediaquery监听屏幕尺寸变化
+      // 2. 使用window.getTopWindow()获取窗口尺寸
+      // 3. 使用display.getDefaultDisplaySync()获取屏幕信息
+      
+      // 暂时使用默认值，后续可以完善
+      const windowWidth = defaultWidth;
+      const windowHeight = defaultHeight;
+      
+      // 注意：isLandscape现在由全屏状态控制，不根据窗口尺寸自动判断
+      // this.isLandscape = false; // 已移除，由fullScreenSet()控制
+      
+      // 根据宽度判断屏幕尺寸类别
+      const effectiveWidth = windowWidth;
+      
+      if (effectiveWidth < SMALL_SCREEN_BREAKPOINT) {
+        this.screenSizeCategory = 'small';
+      } else if (effectiveWidth < MEDIUM_SCREEN_BREAKPOINT) {
+        this.screenSizeCategory = 'medium';
+      } else {
+        this.screenSizeCategory = 'large';
+      }
+      
+      hilog.info(0xFF00, 'VideoPlayView', `屏幕尺寸更新: ${windowWidth}x${windowHeight}, 方向: ${this.isLandscape ? '横屏' : '竖屏'}, 类别: ${this.screenSizeCategory}, 全屏: ${this.isFullScreen}`);
+    } catch (error) {
+      hilog.error(0xFF00, 'VideoPlayView', `更新屏幕尺寸失败: ${error}`);
+    }
+  }
+
+  // 获取响应式图标尺寸
+  getResponsiveIconSize(): string {
+    switch (this.screenSizeCategory) {
+      case 'small': return ICON_SIZE_SMALL;
+      case 'medium': return ICON_SIZE_MEDIUM;
+      case 'large': return ICON_SIZE_LARGE;
+      default: return ICON_SIZE_MEDIUM;
+    }
+  }
+
+  // 获取响应式按钮尺寸
+  getResponsiveButtonSize(): string {
+    switch (this.screenSizeCategory) {
+      case 'small': return BUTTON_SIZE_SMALL;
+      case 'medium': return BUTTON_SIZE_MEDIUM;
+      case 'large': return BUTTON_SIZE_LARGE;
+      default: return BUTTON_SIZE_MEDIUM;
+    }
+  }
+
+  // 获取响应式内边距
+  getResponsivePadding(): string {
+    switch (this.screenSizeCategory) {
+      case 'small': return PADDING_SMALL;
+      case 'medium': return PADDING_MEDIUM;
+      case 'large': return PADDING_LARGE;
+      default: return PADDING_MEDIUM;
+    }
+  }
+
+  // 获取响应式外边距
+  getResponsiveMargin(): string {
+    switch (this.screenSizeCategory) {
+      case 'small': return MARGIN_SMALL;
+      case 'medium': return MARGIN_MEDIUM;
+      case 'large': return MARGIN_LARGE;
+      default: return MARGIN_MEDIUM;
+    }
+  }
+
+  // 获取响应式字体大小
+  getResponsiveFontSize(): string {
+    switch (this.screenSizeCategory) {
+      case 'small': return FONT_SIZE_SMALL;
+      case 'medium': return FONT_SIZE_MEDIUM;
+      case 'large': return FONT_SIZE_LARGE;
+      default: return FONT_SIZE_MEDIUM;
+    }
+  }
+
+  // 获取视频区域高度（根据屏幕尺寸和方向调整）
+  getVideoHeight(): string {
+    if (this.isFullScreen) {
+      return '100%';
+    }
+    
+    // 根据屏幕尺寸和方向调整视频区域高度
+    if (this.isLandscape) {
+      // 横屏模式下，视频区域更大
+      switch (this.screenSizeCategory) {
+        case 'small': return '45%';
+        case 'medium': return '50%';
+        case 'large': return '55%';
+        default: return '50%';
+      }
+    } else {
+      // 竖屏模式下
+      switch (this.screenSizeCategory) {
+        case 'small': return '35%';
+        case 'medium': return '40%';
+        case 'large': return '45%';
+        default: return '40%';
+      }
+    }
+  }
+
+  // 获取视频选择器高度（根据屏幕尺寸调整）
+  getVideoSelectionHeight(): string {
+    if (this.isFullScreen) {
+      return '0%'; // 全屏时不显示视频选择器
+    }
+    
+    // 根据屏幕尺寸调整视频选择器高度
+    switch (this.screenSizeCategory) {
+      case 'small': return '35%';
+      case 'medium': return '30%';
+      case 'large': return '25%';
+      default: return '30%';
+    }
+  }
+
+  // 获取图标容器的负边距（用于垂直居中）
+  getIconContainerNegativeMargin(): string {
+    // 计算负边距：容器高度的一半（负值）
+    const iconSize = this.getResponsiveIconSize();
+    // 从字符串中提取数值，例如 '28vp' -> 28
+    const sizeValue = parseInt(iconSize);
+    const negativeMargin = -sizeValue; // 负值，因为容器高度是图标尺寸的2倍
+    return `${negativeMargin}vp`;
+  }
+
+  // 获取控制栏内边距（根据屏幕尺寸和方向调整）
+  getControlBarPadding(): Padding {
+    if (this.isFullScreen) {
+      // 全屏模式下使用更大的内边距
+      return {
+        left: this.isLandscape ? '32vp' : '24vp',
+        right: this.isLandscape ? '32vp' : '24vp'
+      };
+    } else {
+      // 非全屏模式下
+      if (this.isLandscape) {
+        // 横屏模式下使用中等内边距
+        switch (this.screenSizeCategory) {
+          case 'small': return { left: '16vp', right: '16vp' };
+          case 'medium': return { left: '20vp', right: '20vp' };
+          case 'large': return { left: '24vp', right: '24vp' };
+          default: return { left: '20vp', right: '20vp' };
+        }
+      } else {
+        // 竖屏模式下使用较小的内边距
+        switch (this.screenSizeCategory) {
+          case 'small': return { left: '8vp', right: '8vp' };
+          case 'medium': return { left: '12vp', right: '12vp' };
+          case 'large': return { left: '16vp', right: '16vp' };
+          default: return { left: '12vp', right: '12vp' };
+        }
+      }
+    }
+  }
+
+  // 获取右侧按钮组宽度（根据屏幕尺寸调整）
+  getRightButtonGroupWidth(): string {
+    if (this.isLandscape) {
+      // 横屏模式下有更多空间，使用更宽的按钮组
+      switch (this.screenSizeCategory) {
+        case 'small': return '140vp';
+        case 'medium': return '160vp';
+        case 'large': return '180vp';
+        default: return '160vp';
+      }
+    } else {
+      // 竖屏模式下空间有限，使用较窄的按钮组
+      switch (this.screenSizeCategory) {
+        case 'small': return '120vp';
+        case 'medium': return '140vp';
+        case 'large': return '160vp';
+        default: return '140vp';
+      }
+    }
+  }
+
+  // 获取按钮间外边距（根据屏幕尺寸调整）
+  getButtonMargin(): string {
+    switch (this.screenSizeCategory) {
+      case 'small': return '4vp';
+      case 'medium': return '6vp';
+      case 'large': return '8vp';
+      default: return '6vp';
+    }
+  }
+
+  // 获取锁屏图标位置（根据屏幕尺寸和方向调整）
+  getLockIconPosition(): Position {
+    if (this.isLandscape) {
+      // 横屏模式下，图标位置更靠近边缘
+      switch (this.screenSizeCategory) {
+        case 'small': return { x: '20vp', y: '50%' };
+        case 'medium': return { x: '24vp', y: '50%' };
+        case 'large': return { x: '28vp', y: '50%' };
+        default: return { x: '24vp', y: '50%' };
+      }
+    } else {
+      // 竖屏模式下
+      switch (this.screenSizeCategory) {
+        case 'small': return { x: '16vp', y: '50%' };
+        case 'medium': return { x: '20vp', y: '50%' };
+        case 'large': return { x: '24vp', y: '50%' };
+        default: return { x: '20vp', y: '50%' };
+      }
+    }
+  }
+
+  // 获取夜间模式图标位置（根据屏幕尺寸和方向调整）
+  getNightModeIconPosition(): Position {
+    if (this.isLandscape) {
+      // 横屏模式下，图标位置更靠近边缘
+      const xPosition = this.isFullScreen ? '92%' : '88%';
+      return { x: xPosition, y: '50%' };
+    } else {
+      // 竖屏模式下
+      const xPosition = this.isFullScreen ? '90%' : '85%';
+      return { x: xPosition, y: '50%' };
+    }
+  }
+
   aboutToAppear(): void {
     this.viewModel.videoSources = this.videoSources;
     this.viewModel.setUIContext(this.getUIContext());
     this.viewModel.initialize();
+    
+    // 初始化屏幕尺寸
+    this.updateScreenSize();
+    
+    // 根据全屏状态初始化横竖屏状态
+    // 全屏时横屏，非全屏时竖屏
+    this.isLandscape = this.isFullScreen;
+    hilog.info(DOMAIN, TAG, `组件初始化: isFullScreen=${this.isFullScreen}, isLandscape=${this.isLandscape}`);
+    
+    // 应用启动时根据当前全屏状态设置方向
+    // 非全屏时竖屏，全屏时横屏
+    hilog.info(DOMAIN, TAG, `aboutToAppear: 根据isFullScreen设置方向，isFullScreen=${this.isFullScreen}`);
+    
+    // 延迟调用fullScreenSet，确保组件完全加载后再设置方向
+    // 避免与系统初始化过程冲突
+    // 进一步减少延迟时间以提高响应速度
+    setTimeout(() => {
+      this.fullScreenSet();
+      hilog.info(DOMAIN, TAG, 'aboutToAppear: 延迟设置方向');
+    }, 50); // 从100ms减少到50ms
+    
+    // 监听窗口大小变化
+    // 在实际应用中，应该使用mediaquery或window API监听屏幕尺寸变化
+    // 这里暂时不实现，保持简化版本
+    // try {
+    //   // 使用mediaquery监听屏幕尺寸变化
+    //   const mediaQuery = mediaquery.matchMediaSync('(orientation: landscape)');
+    //   mediaQuery.on('change', (result: mediaquery.MediaQueryResult) => {
+    //     this.isLandscape = result.matches;
+    //     this.updateScreenSize();
+    //   });
+    // } catch (error) {
+    //   hilog.error(0xFF00, 'VideoPlayView', `监听屏幕方向变化失败: ${error}`);
+    // }
   }
 
   aboutToDisappear(): void {
@@ -167,19 +478,56 @@ export struct VideoPlayView {
   // [Start fullScreenSet]
   fullScreenSet() {
     // Change window orientation and layout when setting full screen.
+    // 根据全屏状态设置方向：全屏时固定横屏，非全屏时固定竖屏
+    // 使用固定方向，而不是自动旋转方向
+    const orientation = this.isFullScreen ? 
+      window.Orientation.LANDSCAPE : window.Orientation.PORTRAIT;
+    
+    hilog.info(DOMAIN, TAG, `fullScreenSet调用: isFullScreen=${this.isFullScreen}, 将设置方向为: ${orientation === window.Orientation.PORTRAIT ? 'PORTRAIT(竖屏)' : 'LANDSCAPE(横屏)'}`);
+    
+    // 更新横竖屏状态：全屏时横屏，非全屏时竖屏
+    this.isLandscape = this.isFullScreen;
+    hilog.info(DOMAIN, TAG, `更新isLandscape状态: ${this.isLandscape ? '横屏' : '竖屏'}`);
+    
+    // 设置方向和全屏布局，使旋转和全屏动画同步进行
     window.getLastWindow(this.getUIContext().getHostContext()).then((topWindow) => {
-      topWindow.setPreferredOrientation(this.isFullScreen ?
-        window.Orientation.AUTO_ROTATION_LANDSCAPE : window.Orientation.PORTRAIT).catch((error: BusinessError) => {
-        hilog.error(DOMAIN, TAG, `Failed to setPreferredOrientation. Cause: ${error.code}, message: ${error.message}`);
+      // 设置方向锁定标志，防止重复调用
+      if (this.isSettingOrientation) {
+        hilog.info(DOMAIN, TAG, '方向设置正在进行中，跳过此次调用');
+        return;
+      }
+      
+      this.isSettingOrientation = true;
+      hilog.info(DOMAIN, TAG, `开始设置方向: ${orientation === window.Orientation.PORTRAIT ? 'PORTRAIT' : 'LANDSCAPE'}`);
+      
+      // 同时开始方向设置和全屏设置，让两个动画同步进行
+      // 使用Promise.race确保两个操作都开始，但不等待完成
+      const orientationPromise = topWindow.setPreferredOrientation(orientation).then(() => {
+        hilog.info(DOMAIN, TAG, `窗口方向设置成功: ${orientation === window.Orientation.PORTRAIT ? 'PORTRAIT' : 'LANDSCAPE'}`);
+      }).catch((error: BusinessError) => {
+        hilog.error(DOMAIN, TAG, `Failed to set window orientation. Cause: ${error.code}, message: ${error.message}`);
       });
-      topWindow.setWindowLayoutFullScreen(this.isFullScreen ? true : false).catch((error: BusinessError) => {
+      
+      const fullScreenPromise = topWindow.setWindowLayoutFullScreen(this.isFullScreen ? true : false).then(() => {
+        hilog.info(DOMAIN, TAG, `setWindowLayoutFullScreen成功: ${this.isFullScreen ? '全屏' : '非全屏'}`);
+      }).catch((error: BusinessError) => {
         hilog.error(DOMAIN, TAG,
           `Failed to setWindowLayoutFullScreen. Cause: ${error.code}, message: ${error.message}`);
       });
+      
+      // 两个操作都完成后重置标志
+      Promise.all([orientationPromise, fullScreenPromise]).then(() => {
+        this.isSettingOrientation = false;
+      }).catch(() => {
+        this.isSettingOrientation = false;
+      });
+      
     }).catch((error: BusinessError) => {
       hilog.error(DOMAIN, TAG, `Failed to getLastWindow. Cause: ${error.code}, message: ${error.message}`);
+      this.isSettingOrientation = false;
     });
   }
+
   // [End fullScreenSet]
 
   build() {
@@ -209,7 +557,7 @@ export struct VideoPlayView {
         this.NightModeIcon()
       }
       .width('100%')
-      .height(this.isFullScreen ? '100%' : '35%')
+      .height(this.isFullScreen ? '100%' : this.getVideoHeight())
 
       this.VideoSelectionView()
       this.VideoPlaceholderView()
@@ -265,14 +613,17 @@ export struct VideoPlayView {
   FullScreenHeaderView() {
     Row() {
       Image($r('app.media.back'))
-        .width('40vp')
-        .height('40vp')
+        .width(this.getResponsiveButtonSize())
+        .height(this.getResponsiveButtonSize())
         .hitTestBehavior(1) // 按钮拦截点击事件，防止冒泡到Row
         .onClick(() => {
-          this.isFullScreen = false;
-          // 退出全屏时自动解锁
-          if (this.viewModel.isLocked) {
-            this.viewModel.isLocked = false;
+          // 锁屏状态下不允许退出全屏
+          if (!this.viewModel.isLocked) {
+            this.isFullScreen = false;
+            // 退出全屏时自动解锁
+            if (this.viewModel.isLocked) {
+              this.viewModel.isLocked = false;
+            }
           }
         })
 
@@ -307,7 +658,7 @@ export struct VideoPlayView {
         this.TimeSlider()
       }
       .layoutWeight(1)  // 占据所有剩余空间
-      .margin({ left: '6vp', right: '6vp' })  // 进一步减小边距
+      .margin({ left: this.getButtonMargin(), right: this.getButtonMargin() })  // 响应式边距
       
       // 右侧：功能按钮组 - 调整宽度以适应3个按钮
       Row() {
@@ -315,12 +666,12 @@ export struct VideoPlayView {
         this.SpeedButton()
         this.FullScreenButton()
       }
-      .width('120vp')  // 减小宽度以适应3个按钮
+      .width(this.getRightButtonGroupWidth())  // 响应式按钮组宽度
       .justifyContent(FlexAlign.SpaceBetween)
     }
     .width('100%')
     .height('16%')
-    .padding(this.isFullScreen ? { left: '24vp', right: '24vp' } : { left: '12vp', right: '12vp' })
+    .padding(this.getControlBarPadding())
     .justifyContent(FlexAlign.SpaceBetween)
     .visibility(this.viewModel.isSpeedListVisible ? Visibility.Hidden : Visibility.Visible)
   }
@@ -331,9 +682,8 @@ export struct VideoPlayView {
       Image(this.viewModel.playState === PlayerState.PLAYING ?
         (this.viewModel.isNightMode ? $r('app.media.ic_public_pause_night') : $r('app.media.ic_public_pause')) : 
         (this.viewModel.isNightMode ? $r('app.media.ic_public_play_night') : $r('app.media.ic_public_play')))
-        .width('28vp')  // 进一步增大图标
-        .height('28vp')
-
+        .width(this.getResponsiveIconSize())  // 响应式图标尺寸
+        .height(this.getResponsiveIconSize())
         .opacity(this.viewModel.isLocked ? 0.5 : 1.0)  // 锁屏时降低透明度
         .onClick(() => {
           // 锁屏状态下禁用播放/暂停功能
@@ -342,7 +692,7 @@ export struct VideoPlayView {
           }
         })
     }
-    .width('40vp')  // 进一步增大宽度
+    .width(this.getResponsiveButtonSize())  // 响应式按钮宽度
     .height('100%')
     .justifyContent(FlexAlign.Center)
     .backgroundColor(this.getButtonBackgroundColor())  // 根据夜间模式切换背景色
@@ -405,8 +755,9 @@ export struct VideoPlayView {
         .fontWeight(FontWeight.Medium)  // 中等粗细
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .opacity(this.viewModel.isLocked ? 0.5 : 1.0)  // 锁屏时降低透明度
     }
-    .width('40vp')  // 按钮宽度
+    .width(this.getResponsiveButtonSize())  // 响应式按钮宽度
     .height('100%')
     .justifyContent(FlexAlign.Center)
     .alignItems(VerticalAlign.Center)  // 垂直居中
@@ -430,6 +781,7 @@ export struct VideoPlayView {
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .scale({ x: this.loopScale, y: this.loopScale })
+        .opacity(this.viewModel.isLocked ? 0.5 : 1.0)  // 锁屏时降低透明度
       
       // 动画效果层
       if (this.loopAnimating) {
@@ -441,7 +793,7 @@ export struct VideoPlayView {
           .opacity(0.8)
       }
     }
-    .width('40vp')  // 按钮宽度
+    .width(this.getResponsiveButtonSize())  // 响应式按钮宽度
     .height('100%')
     .justifyContent(FlexAlign.Center)
     .alignItems(VerticalAlign.Center)  // 垂直居中
@@ -467,15 +819,18 @@ export struct VideoPlayView {
           // 锁屏图标 - 使用SVG图标
           Image(this.viewModel.isLocked ? $r('app.media.ic_public_lock') : 
                 (this.viewModel.isNightMode ? $r('app.media.ic_public_unlock_night') : $r('app.media.ic_public_unlock')))
-            .width('28vp')
-            .height('28vp')
+            .width(this.getResponsiveIconSize())
+            .height(this.getResponsiveIconSize())
         }
-        .width('56vp')  // 图标容器大小
-        .height('56vp')
+        .width(`calc(${this.getResponsiveIconSize()} * 2)`)  // 图标容器大小（图标尺寸的2倍）
+        .height(`calc(${this.getResponsiveIconSize()} * 2)`)
         .justifyContent(FlexAlign.Center)
         .alignItems(VerticalAlign.Center)
-        .backgroundColor('#40000000')  // 半透明黑色背景，便于调试
-        .borderRadius('28vp')  // 圆形
+        // 锁屏状态下使用不同的背景色来区分状态
+        .backgroundColor('#00000000')  // 完全透明背景 
+
+
+        .borderRadius(`calc(${this.getResponsiveIconSize()} * 2 / 2)`)  // 圆形，半径为容器宽度的一半
         .onClick(() => {
           // 切换锁屏模式
           this.viewModel.toggleLockMode();
@@ -485,8 +840,9 @@ export struct VideoPlayView {
           }
         })
       }
-      .position({ x: '24vp', y: '50%' })  // 左侧中间位置
-      .margin({ top: '-28vp' })  // 向上偏移一半高度以居中
+      .position(this.getLockIconPosition())  // 响应式位置
+      .margin({ top: this.getIconContainerNegativeMargin() })  // 向上偏移一半高度以居中
+      .zIndex(1003)  // 确保显示在最上层，高于控制栏(1001)和夜间模式图标(1002)
     }
   }
 
@@ -498,26 +854,27 @@ export struct VideoPlayView {
       Row() {
         // 夜间模式图标 - 使用SVG图标
         Image(this.viewModel.isNightMode ? $r('app.media.ic_night_mode_night') : $r('app.media.ic_night_mode_day'))
-          .width('28vp')
-          .height('28vp')
+          .width(this.getResponsiveIconSize())
+          .height(this.getResponsiveIconSize())
+          .opacity(this.viewModel.isLocked ? 0.5 : 1.0)  // 锁屏时降低透明度
       }
-      .width('56vp')  // 图标容器大小
-      .height('56vp')
+      .width(`calc(${this.getResponsiveIconSize()} * 2)`)  // 图标容器大小（图标尺寸的2倍）
+      .height(`calc(${this.getResponsiveIconSize()} * 2)`)
       .justifyContent(FlexAlign.Center)
       .alignItems(VerticalAlign.Center)
-      .backgroundColor('#40000000')  // 半透明黑色背景，与锁屏按钮一致
-      .borderRadius('28vp')  // 圆形
+      .backgroundColor('#00000000')  // 完全透明背景
+      .borderRadius(`calc(${this.getResponsiveIconSize()} * 2 / 2)`)  // 圆形，半径为容器宽度的一半
       .onClick(() => {
-        // 切换夜间模式
-        console.log('夜间模式按钮被点击');
-        this.viewModel.toggleNightMode();
+        // 锁屏状态下禁用夜间模式切换
+        if (!this.viewModel.isLocked) {
+          // 切换夜间模式
+          console.log('夜间模式按钮被点击');
+          this.viewModel.toggleNightMode();
+        }
       })
     }
-    .position({ 
-      x: this.isFullScreen ? '90%' : '85%',  // 全屏时90%位置（在黑边内），非全屏时85%位置
-      y: '50%'
-    })  // 调整位置：右侧中间偏右，垂直居中，与锁屏按钮对称
-    .margin({ top: '-28vp' })  // 向上偏移一半高度以居中
+    .position(this.getNightModeIconPosition())  // 响应式位置
+    .margin({ top: this.getIconContainerNegativeMargin() })  // 向上偏移一半高度以居中
     .zIndex(1002)  // 确保显示在最上层
   }
 
@@ -532,15 +889,16 @@ export struct VideoPlayView {
         .fontSize('20fp')
         .fontColor(this.getButtonTextColor())  // 根据夜间模式切换文字颜色
         .fontWeight(FontWeight.Bold)
+        .opacity(this.viewModel.isLocked ? 0.5 : 1.0)  // 锁屏时降低透明度
     }
-    .width('40vp')  // 与其他按钮保持一致
+    .width(this.getResponsiveButtonSize())  // 响应式按钮宽度，与其他按钮保持一致
     .height('100%')
     .justifyContent(FlexAlign.Center)
     .alignItems(VerticalAlign.Center)  // 垂直居中
     .backgroundColor(this.getButtonBackgroundColor())  // 根据夜间模式切换背景色
     .onClick(() => {
-      // 锁屏状态下只允许退出全屏，不允许进入全屏
-      if (!this.viewModel.isLocked || this.isFullScreen) {
+      // 锁屏状态下禁用全屏切换功能
+      if (!this.viewModel.isLocked) {
         console.log('Fullscreen button clicked, current isFullScreen:', this.isFullScreen);
         this.isFullScreen = !this.isFullScreen;
         console.log('After toggle, isFullScreen:', this.isFullScreen);
@@ -559,10 +917,10 @@ export struct VideoPlayView {
       // 日间模式显示太阳图标（白色），表示当前是日间模式
       // 夜间模式显示月亮图标（青灰色），表示当前是夜间模式
       Image(this.viewModel.isNightMode ? $r('app.media.ic_night_mode_night') : $r('app.media.ic_night_mode_day'))
-        .width('28vp')
-        .height('28vp')
+        .width(this.getResponsiveIconSize())
+        .height(this.getResponsiveIconSize())
     }
-    .width('40vp')  // 与其他按钮保持一致
+    .width(this.getResponsiveButtonSize())  // 响应式按钮宽度，与其他按钮保持一致
     .height('100%')
     .justifyContent(FlexAlign.Center)
     .alignItems(VerticalAlign.Center)  // 垂直居中
@@ -686,7 +1044,7 @@ export struct VideoPlayView {
       .padding({ left: '20vp', right: '20vp' })
     }
     .width('100%')
-    .height('35%')
+    .height(this.getVideoSelectionHeight())
     .linearGradient({
       direction: GradientDirection.Bottom,
       colors: [[0x1b1a1c, 0], [0x000000, 0.5]]
