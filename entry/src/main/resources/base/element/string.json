@@ -23,6 +23,26 @@
     {
       "name": "Video_name",
       "value": "Sample videos"
+    },
+    {
+      "name": "free_flow_button",
+      "value": "Flow"
+    },
+    {
+      "name": "free_flow_select_device",
+      "value": "Select device"
+    },
+    {
+      "name": "free_flow_connecting",
+      "value": "Connecting..."
+    },
+    {
+      "name": "free_flow_failed",
+      "value": "Flow failed"
+    },
+    {
+      "name": "free_flow_no_devices",
+      "value": "No available devices found"
     }
   ]
 }

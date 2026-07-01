@@ -15,12 +15,12 @@
 
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { resourceManager } from '@kit.LocalizationKit';
-import { window } from '@kit.ArkUI';
-import { mediaquery } from '@kit.ArkUI';
+import { window, mediaquery } from '@kit.ArkUI';
 import { getShowTime } from '../common/TimeUtils';
 import { PlayerState } from '../model/PlayerStateModel';
 import { CommonConstants as Const } from '../common/CommonConstants';
 import { VideoPlayViewModel } from '../viewmodel/VideoPlayViewModel';
+import { FreeFlowState, DeviceInfo } from '../viewmodel/FreeFlowService';
 
 const DOMAIN = 0xFF00;
 const TAG = 'VideoPlayView';
@@ -264,12 +264,12 @@ export struct VideoPlayView {
           default: return { left: '20vp', right: '20vp' };
         }
       } else {
-        // 竖屏模式下使用较小的内边距
+        // 竖屏模式下使用更小的内边距，以增加进度条宽度
         switch (this.screenSizeCategory) {
-          case 'small': return { left: '8vp', right: '8vp' };
-          case 'medium': return { left: '12vp', right: '12vp' };
-          case 'large': return { left: '16vp', right: '16vp' };
-          default: return { left: '12vp', right: '12vp' };
+          case 'small': return { left: '4vp', right: '4vp' };
+          case 'medium': return { left: '8vp', right: '8vp' };
+          case 'large': return { left: '12vp', right: '12vp' };
+          default: return { left: '8vp', right: '8vp' };
         }
       }
     }
@@ -280,30 +280,37 @@ export struct VideoPlayView {
     if (this.isLandscape) {
       // 横屏模式下有更多空间，使用更宽的按钮组
       switch (this.screenSizeCategory) {
-        case 'small': return '140vp';
+        case 'small': return '160vp';  // 减少宽度以增加进度条空间
+        case 'medium': return '180vp';
+        case 'large': return '200vp';
+        default: return '180vp';
+      }
+    } else {
+      // 竖屏模式下空间有限，使用更窄的按钮组，以增加进度条宽度
+      switch (this.screenSizeCategory) {
+        case 'small': return '140vp';  // 减少宽度以增加进度条空间
         case 'medium': return '160vp';
         case 'large': return '180vp';
         default: return '160vp';
       }
-    } else {
-      // 竖屏模式下空间有限，使用较窄的按钮组
-      switch (this.screenSizeCategory) {
-        case 'small': return '120vp';
-        case 'medium': return '140vp';
-        case 'large': return '160vp';
-        default: return '140vp';
-      }
     }
   }
 
-  // 获取按钮间外边距（根据屏幕尺寸调整）
+  // 获取按钮间外边距（根据屏幕尺寸和全屏状态调整）
   getButtonMargin(): string {
+    // 基础边距根据屏幕尺寸
+    let margin: number;
     switch (this.screenSizeCategory) {
-      case 'small': return '4vp';
-      case 'medium': return '6vp';
-      case 'large': return '8vp';
-      default: return '6vp';
+      case 'small': margin = 4; break;
+      case 'medium': margin = 6; break;
+      case 'large': margin = 8; break;
+      default: margin = 6; break;
     }
+    // 非全屏模式下减少边距，以增加进度条宽度
+    if (!this.isFullScreen) {
+      margin = Math.max(2, margin - 2);
+    }
+    return `${margin}vp`;
   }
 
   // 获取锁屏图标位置（根据屏幕尺寸和方向调整）
@@ -555,6 +562,9 @@ export struct VideoPlayView {
         
         // 独立的夜间模式图标，显示在视频右侧中间位置
         this.NightModeIcon()
+        
+        // 设备列表弹窗
+        this.DeviceListDialog()
       }
       .width('100%')
       .height(this.isFullScreen ? '100%' : this.getVideoHeight())
@@ -660,10 +670,11 @@ export struct VideoPlayView {
       .layoutWeight(1)  // 占据所有剩余空间
       .margin({ left: this.getButtonMargin(), right: this.getButtonMargin() })  // 响应式边距
       
-      // 右侧：功能按钮组 - 调整宽度以适应3个按钮
+      // 右侧：功能按钮组 - 调整宽度以适应4个按钮
       Row() {
         this.LoopButton()
         this.SpeedButton()
+        this.FreeFlowButton()
         this.FullScreenButton()
       }
       .width(this.getRightButtonGroupWidth())  // 响应式按钮组宽度
@@ -1094,6 +1105,140 @@ export struct VideoPlayView {
       if (newState !== null) {
         this.viewModel.playState = newState;
       }
+    }
+  }
+
+  @Builder
+  FreeFlowButton() {
+    Row() {
+      // 流转按钮 - 使用文字"流转"
+      Text($r('app.string.free_flow_button'))
+        .fontColor(this.getButtonTextColor())  // 根据夜间模式切换文字颜色
+        .fontSize('14fp')  // 与其他按钮保持一致
+        .fontWeight(FontWeight.Medium)
+        .opacity(this.viewModel.isLocked ? 0.5 : 1.0)  // 锁屏时降低透明度
+    }
+    .width(this.getResponsiveButtonSize())  // 响应式按钮宽度，与其他按钮保持一致
+    .height('100%')
+    .justifyContent(FlexAlign.Center)
+    .alignItems(VerticalAlign.Center)  // 垂直居中
+    .backgroundColor(this.getButtonBackgroundColor())  // 根据夜间模式切换背景色
+    .onClick(() => {
+      // 锁屏状态下禁用流转功能
+      if (!this.viewModel.isLocked) {
+        console.log('Free flow button clicked');
+        // 切换设备列表显示状态
+        this.viewModel.toggleDeviceListVisibility();
+      }
+    })
+  }
+
+  @Builder
+  DeviceListDialog() {
+    // 设备选择弹窗
+    if (this.viewModel.isDeviceListVisible) {
+      Column() {
+        // 标题
+        Row() {
+          Text($r('app.string.free_flow_select_device'))
+            .fontSize('18fp')
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.viewModel.isNightMode ? '#A0A0A0' : '#333333')
+            .layoutWeight(1)
+          
+          // 关闭按钮
+          Text('×')
+            .fontSize('24fp')
+            .fontColor(this.viewModel.isNightMode ? '#A0A0A0' : '#333333')
+            .onClick(() => {
+              this.viewModel.isDeviceListVisible = false;
+              this.viewModel.stopDeviceDiscovery();
+            })
+        }
+        .width('100%')
+        .height('15%')
+        .justifyContent(FlexAlign.SpaceBetween)
+        .padding({ left: '16vp', right: '16vp', top: '12vp', bottom: '12vp' })
+
+        // 设备列表
+        if (this.viewModel.discoveredDevices.length > 0) {
+          Column() {
+            ForEach(this.viewModel.discoveredDevices, (device: DeviceInfo) => {
+              Row() {
+                Text(device.deviceName)
+                  .fontSize('16fp')
+                  .fontColor(this.viewModel.isNightMode ? '#A0A0A0' : '#333333')
+                  .layoutWeight(1)
+                
+                // 连接状态指示器
+                if (this.viewModel.freeFlowState === FreeFlowState.CONNECTING && 
+                    this.viewModel.getConnectedDevice()?.deviceId === device.deviceId) {
+                  Text($r('app.string.free_flow_connecting'))
+                    .fontSize('14fp')
+                    .fontColor('#F67609')
+                } else if (this.viewModel.freeFlowState === FreeFlowState.CONNECTED && 
+                          this.viewModel.getConnectedDevice()?.deviceId === device.deviceId) {
+                  Text('✓')
+                    .fontSize('16fp')
+                    .fontColor('#4CAF50')
+                }
+              }
+              .width('100%')
+              .height('48vp')
+              .padding({ left: '16vp', right: '16vp' })
+              .backgroundColor(this.viewModel.isNightMode ? '#2A2A2A' : '#F5F5F5')
+              .borderRadius('8vp')
+              .onClick(() => {
+                if (this.viewModel.freeFlowState !== FreeFlowState.CONNECTING && 
+                    this.viewModel.freeFlowState !== FreeFlowState.TRANSFERRING) {
+                  // 开始流转到选中的设备
+                  this.viewModel.startFlowToDevice(device.deviceId);
+                }
+              })
+            }, (device: DeviceInfo) => device.deviceId)
+          }
+          .width('100%')
+          .height('70%')
+        } else {
+          // 无设备提示
+          Column() {
+            Text($r('app.string.free_flow_no_devices'))
+              .fontSize('16fp')
+              .fontColor(this.viewModel.isNightMode ? '#A0A0A0' : '#666666')
+              .textAlign(TextAlign.Center)
+          }
+          .width('100%')
+          .height('70%')
+          .justifyContent(FlexAlign.Center)
+          .alignItems(HorizontalAlign.Center)
+        }
+
+        // 底部按钮
+        Row() {
+          // 重新扫描按钮
+          Text('重新扫描')
+            .fontSize('16fp')
+            .fontColor('#F67609')
+            .fontWeight(FontWeight.Medium)
+            .padding({ left: '24vp', right: '24vp', top: '12vp', bottom: '12vp' })
+            .backgroundColor(this.viewModel.isNightMode ? '#333333' : '#F0F0F0')
+            .borderRadius('24vp')
+            .onClick(() => {
+              this.viewModel.startDeviceDiscovery();
+            })
+        }
+        .width('100%')
+        .height('15%')
+        .justifyContent(FlexAlign.Center)
+        .alignItems(VerticalAlign.Center)
+      }
+      .width('80%')
+      .height('60%')
+      .backgroundColor(this.viewModel.isNightMode ? '#1A1A1A' : '#FFFFFF')
+      .borderRadius('16vp')
+      .shadow({ radius: 24, color: '#000000', offsetX: 0, offsetY: 4 })
+      .position({ x: '10%', y: '20%' })
+      .zIndex(1000)
     }
   }
 }

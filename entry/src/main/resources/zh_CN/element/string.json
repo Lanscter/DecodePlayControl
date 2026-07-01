@@ -23,6 +23,46 @@
     {
       "name": "Video_name",
       "value": "Sample videos"
+    },
+    {
+      "name": "distributed_datasync_permission_reason",
+      "value": "用于跨设备数据同步，实现自由流转功能"
+    },
+    {
+      "name": "distributed_softbus_permission_reason",
+      "value": "用于设备间通信，实现自由流转功能"
+    },
+    {
+      "name": "distributed_device_info_permission_reason",
+      "value": "用于获取分布式设备信息，实现自由流转功能"
+    },
+    {
+      "name": "access_service_dm_permission_reason",
+      "value": "用于访问设备管理服务，实现自由流转功能"
+    },
+    {
+      "name": "internet_permission_reason",
+      "value": "用于网络通信，实现自由流转功能"
+    },
+    {
+      "name": "free_flow_button",
+      "value": "流转"
+    },
+    {
+      "name": "free_flow_select_device",
+      "value": "选择设备"
+    },
+    {
+      "name": "free_flow_connecting",
+      "value": "连接中..."
+    },
+    {
+      "name": "free_flow_failed",
+      "value": "流转失败"
+    },
+    {
+      "name": "free_flow_no_devices",
+      "value": "未发现可用设备"
     }
   ]
 }

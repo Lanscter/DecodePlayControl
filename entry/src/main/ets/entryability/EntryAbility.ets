@@ -21,6 +21,19 @@ import { BusinessError } from '@kit.BasicServicesKit';
 const DOMAIN = 0x0000;
 const TAG = 'ENTRY';
 
+// 播放信息接口
+interface PlaybackInfo {
+  message: string;
+}
+
+// 自由流转数据接口
+interface ContinueData {
+  action: string;
+  timestamp: number;
+  sourceDevice: string;
+  playbackInfo: PlaybackInfo;
+}
+
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     try {
@@ -83,5 +96,100 @@ export default class EntryAbility extends UIAbility {
   onBackground(): void {
     // Ability has back to background
     hilog.info(DOMAIN, TAG, '%{public}s', 'Ability onBackground');
+  }
+
+  // 自由流转：当用户请求将当前任务迁移到其他设备时调用
+  onContinue(wantParam: Record<string, Object>): AbilityConstant.OnContinueResult {
+    hilog.info(DOMAIN, TAG, 'onContinue called, wantParam: %{public}s', JSON.stringify(wantParam));
+    
+    try {
+      // 检查是否支持自由流转
+      const support = this.checkContinueSupport();
+      if (!support) {
+        hilog.warn(DOMAIN, TAG, '当前状态不支持自由流转');
+        return AbilityConstant.OnContinueResult.MISMATCH;
+      }
+      
+      // 准备迁移数据
+      const continueData = this.prepareContinueData();
+      if (!continueData) {
+        hilog.error(DOMAIN, TAG, '准备迁移数据失败');
+        return AbilityConstant.OnContinueResult.MISMATCH;
+      }
+      
+      // 设置迁移数据到wantParam
+      wantParam['playbackState'] = continueData;
+      
+      hilog.info(DOMAIN, TAG, '自由流转数据准备完成');
+      return AbilityConstant.OnContinueResult.AGREE;
+      
+    } catch (error) {
+      hilog.error(DOMAIN, TAG, `onContinue执行失败: ${JSON.stringify(error)}`);
+      return AbilityConstant.OnContinueResult.REJECT;
+    }
+  }
+
+  // 自由流转：当任务从其他设备迁移到本设备时调用
+  onStartContinue(wantParam: Record<string, Object>): void {
+    hilog.info(DOMAIN, TAG, 'onStartContinue called, wantParam: %{public}s', JSON.stringify(wantParam));
+    
+    try {
+      // 检查是否有迁移数据
+      if (wantParam && wantParam['playbackState']) {
+        const playbackState = wantParam['playbackState'];
+        hilog.info(DOMAIN, TAG, '接收到播放状态数据: %{public}s', JSON.stringify(playbackState));
+        
+        // 在实际应用中，这里应该将数据传递给VideoPlayView/VideoPlayViewModel
+        // 由于UIAbility和UI组件之间的通信需要额外设计，这里先记录日志
+        // 可以通过EventHub或全局状态管理传递数据
+        
+        // 通过EventHub通知UI组件
+        this.context.eventHub.emit('onContinueDataReceived', playbackState);
+        
+        hilog.info(DOMAIN, TAG, '已发送播放状态数据到UI组件');
+      } else {
+        hilog.warn(DOMAIN, TAG, '没有接收到播放状态数据');
+      }
+    } catch (error) {
+      hilog.error(DOMAIN, TAG, `onStartContinue执行失败: ${JSON.stringify(error)}`);
+    }
+  }
+
+  // 检查是否支持自由流转
+  private checkContinueSupport(): boolean {
+    // 这里可以添加业务逻辑检查，例如：
+    // 1. 当前是否有正在播放的视频
+    // 2. 设备是否支持分布式能力
+    // 3. 网络连接状态等
+    
+    // 暂时返回true，表示支持自由流转
+    return true;
+  }
+
+  // 准备迁移数据
+  private prepareContinueData(): ContinueData | null {
+    try {
+      // 在实际应用中，这里应该从VideoPlayViewModel获取当前的播放状态
+      // 由于UIAbility和ViewModel之间的通信需要额外设计，这里返回示例数据
+      // 可以通过全局状态管理或直接访问ViewModel实例来获取真实数据
+      
+      const continueData: ContinueData = {
+        action: 'video_playback',
+        timestamp: Date.now(),
+        sourceDevice: '当前设备',
+        // 在实际应用中，这里应该包含真实的播放状态数据
+        // 例如：videoIndex, currentTime, playState等
+        playbackInfo: {
+          message: '视频播放状态数据'
+        } as PlaybackInfo
+      };
+      
+      hilog.info(DOMAIN, TAG, '准备迁移数据: %{public}s', JSON.stringify(continueData));
+      return continueData;
+      
+    } catch (error) {
+      hilog.error(DOMAIN, TAG, `准备迁移数据失败: ${JSON.stringify(error)}`);
+      return null;
+    }
   }
 }

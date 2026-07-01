@@ -19,6 +19,8 @@ import { resourceManager } from '@kit.LocalizationKit';
 import { PlayerState } from '../model/PlayerStateModel';
 import { CommonConstants as Const } from '../common/CommonConstants';
 import player from 'libplayer.so';
+import { FreeFlowServiceFactory, FreeFlowState, PlaybackStateData, DeviceInfo } from './FreeFlowServiceFactory';
+import type { IFreeFlowService } from './IFreeFlowService';
 
 const DOMAIN = 0x0000;
 const TAG = 'VideoPlayViewModel';
@@ -38,8 +40,13 @@ export class VideoPlayViewModel {
   @Track isLoopEnabled: boolean = false;  // 循环播放开关
   @Track isLocked: boolean = false;  // 锁屏状态开关
   @Track isNightMode: boolean = false;  // 夜间模式开关
+  @Track freeFlowState: FreeFlowState = FreeFlowState.IDLE;  // 自由流转状态
+  @Track isDeviceListVisible: boolean = false;  // 设备列表是否显示
+  @Track discoveredDevices: DeviceInfo[] = [];  // 发现的设备列表
+  @Track connectedDevice: DeviceInfo | null = null;  // 当前连接的设备
 
   public videoSources: resourceManager.RawFileDescriptor[] = [];
+  private freeFlowService: IFreeFlowService = FreeFlowServiceFactory.getInstance();
   public nativePlayerObj: bigint = BigInt(0);
   
   private timerId: number = -1;
@@ -54,6 +61,7 @@ export class VideoPlayViewModel {
       await this.setWindowProperties();
       this.registerEventListeners();
       this.startTimer();
+      await this.initializeFreeFlowService();
     } catch (error) {
       hilog.error(DOMAIN, TAG, `initialize catch error, code: ${error.code}, message: ${error.message}`);
     }
@@ -308,11 +316,178 @@ export class VideoPlayViewModel {
     }
   }
 
+  // 自由流转相关方法
+  private async initializeFreeFlowService(): Promise<void> {
+    try {
+      await this.freeFlowService.initialize();
+      
+      // 注册状态变化回调
+      this.freeFlowService.onStateChange((state: FreeFlowState) => {
+        this.freeFlowState = state;
+        // 更新连接的设备信息
+        this.connectedDevice = this.freeFlowService.getConnectedDevice();
+        hilog.info(DOMAIN, TAG, `自由流转状态变化: ${FreeFlowState[state]}, 连接设备: ${this.connectedDevice?.deviceName || '无'}`);
+      });
+      
+      // 注册设备列表变化回调
+      this.freeFlowService.onDeviceListChange((devices: DeviceInfo[]) => {
+        this.discoveredDevices = devices;
+        hilog.info(DOMAIN, TAG, `设备列表更新，设备数量: ${devices.length}`);
+      });
+      
+      hilog.info(DOMAIN, TAG, '自由流转服务初始化完成');
+    } catch (error) {
+      hilog.error(DOMAIN, TAG, `自由流转服务初始化失败: ${JSON.stringify(error)}`);
+    }
+  }
+
+  private async cleanupFreeFlowService(): Promise<void> {
+    try {
+      await this.freeFlowService.cleanup();
+      this.connectedDevice = null;
+      hilog.info(DOMAIN, TAG, '自由流转服务清理完成');
+    } catch (error) {
+      hilog.error(DOMAIN, TAG, `自由流转服务清理失败: ${JSON.stringify(error)}`);
+    }
+  }
+
+  // 开始设备发现
+  async startDeviceDiscovery(): Promise<void> {
+    try {
+      this.isDeviceListVisible = true;
+      await this.freeFlowService.startDeviceDiscovery();
+      hilog.info(DOMAIN, TAG, '开始设备发现');
+    } catch (error) {
+      hilog.error(DOMAIN, TAG, `开始设备发现失败: ${JSON.stringify(error)}`);
+      this.isDeviceListVisible = false;
+    }
+  }
+
+  // 停止设备发现
+  async stopDeviceDiscovery(): Promise<void> {
+    try {
+      await this.freeFlowService.stopDeviceDiscovery();
+      this.isDeviceListVisible = false;
+      hilog.info(DOMAIN, TAG, '停止设备发现');
+    } catch (error) {
+      hilog.error(DOMAIN, TAG, `停止设备发现失败: ${JSON.stringify(error)}`);
+    }
+  }
+
+  // 连接到设备并开始流转
+  async startFlowToDevice(deviceId: string): Promise<boolean> {
+    try {
+      // 准备播放状态数据
+      const playbackState: PlaybackStateData = {
+        videoIndex: this.chooseNumber,
+        currentTime: this.currentTime,
+        playState: this.playState,
+        playSpeed: this.chooseSpeed,
+        isLoopEnabled: this.isLoopEnabled,
+        isLocked: this.isLocked,
+        isNightMode: this.isNightMode,
+        durationTime: this.durationTime,
+        videoSourceName: this.videoSources[this.chooseNumber] ? `video_${this.chooseNumber}` : undefined,
+        timestamp: Date.now()
+      };
+      
+      // 开始流转
+      const success = await this.freeFlowService.startFlowToDevice(deviceId, playbackState);
+      
+      if (success) {
+        hilog.info(DOMAIN, TAG, `开始流转到设备: ${deviceId}`);
+        // 流转成功后隐藏设备列表
+        this.isDeviceListVisible = false;
+      } else {
+        hilog.error(DOMAIN, TAG, `流转到设备失败: ${deviceId}`);
+      }
+      
+      return success;
+    } catch (error) {
+      hilog.error(DOMAIN, TAG, `流转过程异常: ${JSON.stringify(error)}`);
+      return false;
+    }
+  }
+
+  // 从分布式存储加载播放状态
+  async loadPlaybackStateFromStorage(): Promise<PlaybackStateData | null> {
+    try {
+      const stateData = await this.freeFlowService.loadPlaybackState();
+      return stateData;
+    } catch (error) {
+      hilog.error(DOMAIN, TAG, `加载播放状态失败: ${JSON.stringify(error)}`);
+      return null;
+    }
+  }
+
+  // 应用播放状态数据
+  applyPlaybackState(stateData: PlaybackStateData): void {
+    try {
+      hilog.info(DOMAIN, TAG, `应用播放状态数据: ${JSON.stringify(stateData)}`);
+      
+      // 更新视图模型状态
+      this.chooseNumber = stateData.videoIndex;
+      this.currentTime = stateData.currentTime;
+      this.playState = stateData.playState;
+      this.chooseSpeed = stateData.playSpeed;
+      this.isLoopEnabled = stateData.isLoopEnabled;
+      this.isLocked = stateData.isLocked;
+      this.isNightMode = stateData.isNightMode;
+      this.durationTime = stateData.durationTime;
+      
+      // 更新状态栏颜色（如果夜间模式变化）
+      if (this.hostContext) {
+        this.setWindowProperties();
+      }
+      
+      hilog.info(DOMAIN, TAG, '播放状态数据应用完成');
+    } catch (error) {
+      hilog.error(DOMAIN, TAG, `应用播放状态数据失败: ${JSON.stringify(error)}`);
+    }
+  }
+
+  // 清除分布式存储中的播放状态
+  async clearPlaybackStateStorage(): Promise<boolean> {
+    try {
+      const success = await this.freeFlowService.clearPlaybackState();
+      hilog.info(DOMAIN, TAG, `清除播放状态存储: ${success ? '成功' : '失败'}`);
+      return success;
+    } catch (error) {
+      hilog.error(DOMAIN, TAG, `清除播放状态存储失败: ${JSON.stringify(error)}`);
+      return false;
+    }
+  }
+
+  // 获取当前自由流转状态
+  getFreeFlowState(): FreeFlowState {
+    return this.freeFlowState;
+  }
+
+  // 获取发现的设备列表
+  getDiscoveredDevices(): DeviceInfo[] {
+    return this.discoveredDevices;
+  }
+
+  // 获取当前连接的设备
+  getConnectedDevice(): DeviceInfo | null {
+    return this.connectedDevice;
+  }
+
+  // 切换设备列表显示状态
+  toggleDeviceListVisibility(): void {
+    if (this.freeFlowState === FreeFlowState.DISCOVERING) {
+      this.stopDeviceDiscovery();
+    } else {
+      this.startDeviceDiscovery();
+    }
+  }
+
   async cleanup(): Promise<void> {
     try {
       this.stopTimer();
       this.unregisterEventListeners();
       await this.releasePlayer();
+      await this.cleanupFreeFlowService();
     } catch (error) {
       hilog.error(0x0000, TAG, `cleanup catch error, code: ${error.code}, message: ${error.message}`);
     }

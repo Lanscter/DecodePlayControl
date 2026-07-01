@@ -23,6 +23,46 @@
     {
       "name": "Video_name",
       "value": "Sample videos"
+    },
+    {
+      "name": "distributed_datasync_permission_reason",
+      "value": "Used for cross-device data synchronization to implement free flow feature"
+    },
+    {
+      "name": "distributed_softbus_permission_reason",
+      "value": "Used for inter-device communication to implement free flow feature"
+    },
+    {
+      "name": "distributed_device_info_permission_reason",
+      "value": "Used to get distributed device information to implement free flow feature"
+    },
+    {
+      "name": "access_service_dm_permission_reason",
+      "value": "Used to access device management service to implement free flow feature"
+    },
+    {
+      "name": "internet_permission_reason",
+      "value": "Used for network communication to implement free flow feature"
+    },
+    {
+      "name": "free_flow_button",
+      "value": "Flow"
+    },
+    {
+      "name": "free_flow_select_device",
+      "value": "Select device"
+    },
+    {
+      "name": "free_flow_connecting",
+      "value": "Connecting..."
+    },
+    {
+      "name": "free_flow_failed",
+      "value": "Flow failed"
+    },
+    {
+      "name": "free_flow_no_devices",
+      "value": "No available devices found"
     }
   ]
 }
